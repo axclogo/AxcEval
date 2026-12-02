@@ -14,6 +14,7 @@ use std::cmp::Ordering;
 /// When `on_evidence` is present, it receives exactly one deterministic snapshot
 /// for either the result or a structured error. No snapshot is constructed when
 /// the callback is absent.
+/// 校验并对一条记录求值；提供 `on_evidence` 时恰好收到一份确定性快照（结果或结构化错误），未提供则不构造快照。
 pub fn matches(
     condition_value: &Value,
     catalog_value: &Value,
@@ -46,6 +47,7 @@ pub fn matches(
 /// Simulation uses the same validation, record checks, operators, and short-circuit
 /// engine as [`matches`]. It never evaluates a node that normal execution would skip.
 /// When `on_evidence` is present, it receives exactly one snapshot for the attempt.
+/// 模拟与 [`matches`] 共用同一套校验、记录检查、运算符与短路引擎，不会求值正常执行会跳过的节点。
 pub fn simulate_condition(
     condition_value: &Value,
     catalog_value: &Value,

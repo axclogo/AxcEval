@@ -1,6 +1,5 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
-use std::collections::BTreeMap;
 
 fn default_max_levels() -> usize {
     5
@@ -164,29 +163,4 @@ pub struct Column {
 pub struct SqlOutput {
     pub sql: String,
     pub params: Map<String, Value>,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct DecisionGates {
-    pub pre: bool,
-    pub ai: bool,
-    pub post: bool,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "status", rename_all = "camelCase")]
-pub enum DecisionResult {
-    Skipped,
-    NeedModel {
-        request_id: String,
-        model: String,
-        prompt: String,
-        response_schema: Value,
-    },
-    Decided {
-        request_id: String,
-        matched: bool,
-        answer: BTreeMap<String, Value>,
-        gates: DecisionGates,
-    },
 }

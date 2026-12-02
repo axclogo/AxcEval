@@ -43,3 +43,35 @@ if (evidence.length !== 1 || evidence[0].input.operation !== 'simulate') {
 }
 
 console.log(`WebAssembly binding: ${fixture.cases.length} simulation fixtures passed`);
+
+const assert = require('node:assert/strict');
+const plugin = JSON.parse(readFileSync(resolve(root, 'fixtures/plugin.json'), 'utf8'));
+api.validatePlugin(plugin.plan, plugin.catalog);
+const request = api.evaluatePlugin(plugin.plan, plugin.catalog, plugin.record);
+assert.deepEqual(request.input, api.pluginInput(plugin.plan.inputs, plugin.catalog, plugin.record));
+const snapshots = [];
+const reply = { status: 'ok', requestId: request.requestId, result: plugin.result };
+const result = api.evaluatePlugin(plugin.plan, plugin.catalog, plugin.record, reply, (snapshot) => snapshots.push(snapshot));
+assert.equal(result.matched, true);
+assert.deepEqual(result.outputs, { score: 86 });
+assert.deepEqual(api.projectPluginOutputs('http', plugin.plan.outputs, plugin.result), result.outputs);
+assert.equal(snapshots.length, 1);
+assert.equal(snapshots[0].kind, 'plugin');
+assert.throws(() => api.evaluatePlugin(plugin.plan, plugin.catalog, plugin.record,
+    { status: 'failed', requestId: request.requestId, error: 'offline' }),
+    (error) => error.issues[0].code === 'pluginFailed');
+assert.throws(() => api.evaluatePlugin(plugin.plan, plugin.catalog, plugin.record, undefined,
+    () => { throw new Error('evidence failure'); }), /evidence failure/);
+console.log('WebAssembly binding: plugin input, projection, evaluation, errors and evidence passed');
+const stringCatalog = { fields: [{ name: 'text', label: 'Text', dataType: 'string' }] };
+const containsAny = {
+	combinator: 'and',
+	not: false,
+	rules: [{ field: 'text', operator: 'containsAny', value: ['zzz', 'WORLD'] }],
+};
+assert.equal(api.matches(containsAny, stringCatalog, { text: 'Hello world' }, false), true);
+assert.equal(api.matches(containsAny, stringCatalog, { text: null }, false), false);
+const operatorFixture = JSON.parse(readFileSync(resolve(root, 'fixtures/operators.json'), 'utf8'));
+const toProtocol = (operators) => operators.map(({ name, valueShape }) => ({ name, valueShape }));
+assert.deepEqual(toProtocol(api.operatorsFor(stringCatalog.fields[0])), operatorFixture.string);
+console.log('WebAssembly binding: string containsAny and operators.json passed');

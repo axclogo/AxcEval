@@ -3,15 +3,18 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 use wasm_bindgen::prelude::*;
 
+fn js_error(error: impl std::fmt::Display) -> JsValue {
+    JsValue::from_str(&error.to_string())
+}
 fn value(input: &JsValue) -> Result<Value, JsValue> {
     let text = js_sys::JSON::stringify(input)?
         .as_string()
         .ok_or_else(|| JsValue::from_str("value is not JSON serializable"))?;
-    serde_json::from_str(&text).map_err(|error| JsValue::from_str(&error.to_string()))
+    serde_json::from_str(&text).map_err(js_error)
 }
 
 fn output(input: &impl serde::Serialize) -> Result<JsValue, JsValue> {
-    let text = serde_json::to_string(input).map_err(|error| JsValue::from_str(&error.to_string()))?;
+    let text = serde_json::to_string(input).map_err(js_error)?;
     js_sys::JSON::parse(&text)
 }
 
@@ -100,43 +103,6 @@ pub fn simulate_condition(
     output(&result)
 }
 
-#[wasm_bindgen(js_name = validateDecision)]
-pub fn validate_decision(decision: JsValue, catalog: JsValue, models: JsValue) -> Result<JsValue, JsValue> {
-    let models: Vec<String> =
-        serde_json::from_value(value(&models)?).map_err(|error| JsValue::from_str(&error.to_string()))?;
-    let issues = axc_eval::validate_decision(&value(&decision)?, &value(&catalog)?, &models).map_err(error)?;
-    output(&issues)
-}
-
-#[wasm_bindgen(js_name = evaluateDecision)]
-pub fn evaluate_decision(
-    decision: JsValue,
-    catalog: JsValue,
-    models: JsValue,
-    record: JsValue,
-    answer: JsValue,
-    locale: &str,
-    evidence_callback: Option<js_sys::Function>,
-) -> Result<JsValue, JsValue> {
-    let decision = value(&decision)?;
-    let catalog = value(&catalog)?;
-    let models: Vec<String> =
-        serde_json::from_value(value(&models)?).map_err(|error| JsValue::from_str(&error.to_string()))?;
-    let record = value(&record)?;
-    let record = record
-        .as_object()
-        .ok_or_else(|| JsValue::from_str("record must be an object"))?;
-    let answer = if answer.is_null() || answer.is_undefined() {
-        None
-    } else {
-        Some(value(&answer)?)
-    };
-    let result = evaluate_with_callback(evidence_callback, |sink| {
-        axc_eval::evaluate_decision(&decision, &catalog, &models, record, answer.as_ref(), locale, sink)
-    })?;
-    output(&result)
-}
-
 #[wasm_bindgen(js_name = compileSql)]
 pub fn compile_sql(
     condition: JsValue,
@@ -150,8 +116,7 @@ pub fn compile_sql(
         "duckdb" => Dialect::Duckdb,
         _ => return Err(JsValue::from_str("dialect must be clickhouse or duckdb")),
     };
-    let columns: BTreeMap<String, Column> =
-        serde_json::from_value(value(&columns)?).map_err(|error| JsValue::from_str(&error.to_string()))?;
+    let columns: BTreeMap<String, Column> = serde_json::from_value(value(&columns)?).map_err(js_error)?;
     let result =
         axc_eval::compile_sql(&value(&condition)?, &value(&catalog)?, dialect, &columns, allow_empty).map_err(error)?;
     output(&result)
@@ -159,6 +124,39 @@ pub fn compile_sql(
 
 #[wasm_bindgen(js_name = operatorsFor)]
 pub fn operators_for(field: JsValue) -> Result<JsValue, JsValue> {
-    let field = serde_json::from_value(value(&field)?).map_err(|error| JsValue::from_str(&error.to_string()))?;
+    let field = serde_json::from_value(value(&field)?).map_err(js_error)?;
     output(&axc_eval::operators_for(&field))
+}
+
+#[wasm_bindgen(js_name = validatePlugin)]
+pub fn validate_plugin(plan: JsValue, catalog: JsValue) -> Result<(), JsValue> {
+    axc_eval::validate_plugin(&value(&plan)?, &value(&catalog)?).map_err(error)
+}
+
+#[wasm_bindgen(js_name = projectPluginOutputs)]
+pub fn project_plugin_outputs(plugin: &str, outputs: JsValue, result: JsValue) -> Result<JsValue, JsValue> {
+    output(&axc_eval::project_plugin_outputs(plugin, &value(&outputs)?, &value(&result)?).map_err(error)?)
+}
+#[wasm_bindgen(js_name = evaluatePlugin)]
+pub fn evaluate_plugin(
+    plan: JsValue,
+    catalog: JsValue,
+    record: JsValue,
+    reply: JsValue,
+    evidence_callback: Option<js_sys::Function>,
+) -> Result<JsValue, JsValue> {
+    let (plan, catalog, record) = (value(&plan)?, value(&catalog)?, value(&record)?);
+    let reply = if reply.is_null() || reply.is_undefined() {
+        None
+    } else {
+        Some(value(&reply)?)
+    };
+    output(&evaluate_with_callback(evidence_callback, |sink| {
+        axc_eval::evaluate_plugin(&plan, &catalog, &record, reply.as_ref(), sink)
+    })?)
+}
+
+#[wasm_bindgen(js_name = pluginInput)]
+pub fn plugin_input(bindings: JsValue, catalog: JsValue, record: JsValue) -> Result<JsValue, JsValue> {
+    output(&axc_eval::plugin_input(&value(&bindings)?, &value(&catalog)?, &value(&record)?).map_err(error)?)
 }

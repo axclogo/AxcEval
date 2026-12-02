@@ -1,0 +1,334 @@
+{
+  "string": [
+    {
+      "name": "=",
+      "valueShape": "scalar"
+    },
+    {
+      "name": "!=",
+      "valueShape": "scalar"
+    },
+    {
+      "name": "contains",
+      "valueShape": "scalar"
+    },
+    {
+      "name": "doesNotContain",
+      "valueShape": "scalar"
+    },
+    {
+      "name": "beginsWith",
+      "valueShape": "scalar"
+    },
+    {
+      "name": "endsWith",
+      "valueShape": "scalar"
+    },
+    {
+      "name": "regex",
+      "valueShape": "scalar"
+    },
+    {
+      "name": "notRegex",
+      "valueShape": "scalar"
+    },
+    {
+      "name": "in",
+      "valueShape": "list"
+    },
+    {
+      "name": "notIn",
+      "valueShape": "list"
+    },
+    {
+      "name": "containsAny",
+      "valueShape": "list"
+    },
+    {
+      "name": "containsAll",
+      "valueShape": "list"
+    },
+    {
+      "name": "null",
+      "valueShape": "none"
+    },
+    {
+      "name": "notNull",
+      "valueShape": "none"
+    }
+  ],
+  "number": [
+    {
+      "name": "=",
+      "valueShape": "scalar"
+    },
+    {
+      "name": "!=",
+      "valueShape": "scalar"
+    },
+    {
+      "name": ">",
+      "valueShape": "scalar"
+    },
+    {
+      "name": ">=",
+      "valueShape": "scalar"
+    },
+    {
+      "name": "<",
+      "valueShape": "scalar"
+    },
+    {
+      "name": "<=",
+      "valueShape": "scalar"
+    },
+    {
+      "name": "between",
+      "valueShape": "range"
+    },
+    {
+      "name": "notBetween",
+      "valueShape": "range"
+    },
+    {
+      "name": "isZero",
+      "valueShape": "none"
+    },
+    {
+      "name": "isNotZero",
+      "valueShape": "none"
+    },
+    {
+      "name": "null",
+      "valueShape": "none"
+    },
+    {
+      "name": "notNull",
+      "valueShape": "none"
+    }
+  ],
+  "date": [
+    {
+      "name": "=",
+      "valueShape": "scalar"
+    },
+    {
+      "name": "!=",
+      "valueShape": "scalar"
+    },
+    {
+      "name": ">",
+      "valueShape": "scalar"
+    },
+    {
+      "name": ">=",
+      "valueShape": "scalar"
+    },
+    {
+      "name": "<",
+      "valueShape": "scalar"
+    },
+    {
+      "name": "<=",
+      "valueShape": "scalar"
+    },
+    {
+      "name": "between",
+      "valueShape": "range"
+    },
+    {
+      "name": "notBetween",
+      "valueShape": "range"
+    },
+    {
+      "name": "null",
+      "valueShape": "none"
+    },
+    {
+      "name": "notNull",
+      "valueShape": "none"
+    }
+  ],
+  "datetime": [
+    {
+      "name": "=",
+      "valueShape": "scalar"
+    },
+    {
+      "name": "!=",
+      "valueShape": "scalar"
+    },
+    {
+      "name": ">",
+      "valueShape": "scalar"
+    },
+    {
+      "name": ">=",
+      "valueShape": "scalar"
+    },
+    {
+      "name": "<",
+      "valueShape": "scalar"
+    },
+    {
+      "name": "<=",
+      "valueShape": "scalar"
+    },
+    {
+      "name": "between",
+      "valueShape": "range"
+    },
+    {
+      "name": "notBetween",
+      "valueShape": "range"
+    },
+    {
+      "name": "null",
+      "valueShape": "none"
+    },
+    {
+      "name": "notNull",
+      "valueShape": "none"
+    }
+  ],
+  "boolean": [
+    {
+      "name": "=",
+      "valueShape": "scalar"
+    },
+    {
+      "name": "!=",
+      "valueShape": "scalar"
+    },
+    {
+      "name": "null",
+      "valueShape": "none"
+    },
+    {
+      "name": "notNull",
+      "valueShape": "none"
+    }
+  ],
+  "enum": [
+    {
+      "name": "=",
+      "valueShape": "scalar"
+    },
+    {
+      "name": "!=",
+      "valueShape": "scalar"
+    },
+    {
+      "name": "in",
+      "valueShape": "list"
+    },
+    {
+      "name": "notIn",
+      "valueShape": "list"
+    },
+    {
+      "name": "null",
+      "valueShape": "none"
+    },
+    {
+      "name": "notNull",
+      "valueShape": "none"
+    }
+  ],
+  "array": [
+    {
+      "name": "contains",
+      "valueShape": "scalar"
+    },
+    {
+      "name": "doesNotContain",
+      "valueShape": "scalar"
+    },
+    {
+      "name": "containsAny",
+      "valueShape": "list"
+    },
+    {
+      "name": "containsAll",
+      "valueShape": "list"
+    },
+    {
+      "name": "null",
+      "valueShape": "none"
+    },
+    {
+      "name": "notNull",
+      "valueShape": "none"
+    }
+  ],
+  "arrayWithValues": [
+    {
+      "name": "hasAny",
+      "valueShape": "list"
+    },
+    {
+      "name": "hasAll",
+      "valueShape": "list"
+    },
+    {
+      "name": "hasNone",
+      "valueShape": "list"
+    },
+    {
+      "name": "null",
+      "valueShape": "none"
+    },
+    {
+      "name": "notNull",
+      "valueShape": "none"
+    }
+  ],
+  "typedArray": [
+    {
+      "name": "hasAny",
+      "valueShape": "list"
+    },
+    {
+      "name": "hasAll",
+      "valueShape": "list"
+    },
+    {
+      "name": "hasNone",
+      "valueShape": "list"
+    },
+    {
+      "name": "contains",
+      "valueShape": "scalar"
+    },
+    {
+      "name": "doesNotContain",
+      "valueShape": "scalar"
+    },
+    {
+      "name": "containsAny",
+      "valueShape": "list"
+    },
+    {
+      "name": "containsAll",
+      "valueShape": "list"
+    },
+    {
+      "name": "null",
+      "valueShape": "none"
+    },
+    {
+      "name": "notNull",
+      "valueShape": "none"
+    }
+  ],
+  "object": [
+    {
+      "name": "null",
+      "valueShape": "none"
+    },
+    {
+      "name": "notNull",
+      "valueShape": "none"
+    }
+  ]
+}

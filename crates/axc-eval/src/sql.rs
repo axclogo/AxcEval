@@ -244,6 +244,9 @@ impl Compiler<'_> {
     }
 
     fn contains(&self, left: &str, needle: &str, field: &Field) -> String {
+        // DuckDB escapes pattern wildcards with a backslash, so every LIKE must declare it.
+        // DuckDB 用反斜杠转义通配符，因此每个 LIKE 都必须声明 ESCAPE。
+        let like = |value: &str| format!("lower({value}) LIKE '%' || lower({needle}) || '%' ESCAPE '\\'");
         match (self.dialect, field.data_type) {
             (Dialect::Clickhouse, DataType::Array) => {
                 format!("arrayExists(item -> positionCaseInsensitiveUTF8(item, {needle}) > 0, {left})")
@@ -253,16 +256,15 @@ impl Compiler<'_> {
             }
             (Dialect::Clickhouse, _) => format!("positionCaseInsensitiveUTF8({left}, {needle}) > 0"),
             (Dialect::Duckdb, DataType::Array) => {
-                format!(
-                    "list_has_any(list_transform({left}, item -> lower(item) LIKE '%' || lower({needle}) || '%'), [TRUE])"
-                )
+                format!("list_has_any(list_transform({left}, item -> {}), [TRUE])", like("item"))
             }
             (Dialect::Duckdb, DataType::TypedArray) => {
                 format!(
-                    "list_has_any(list_transform({left}, item -> lower(item.value) LIKE '%' || lower({needle}) || '%'), [TRUE])"
+                    "list_has_any(list_transform({left}, item -> {}), [TRUE])",
+                    like("item.value")
                 )
             }
-            (Dialect::Duckdb, _) => format!("lower({left}) LIKE '%' || lower({needle}) || '%' ESCAPE '\\\\'"),
+            (Dialect::Duckdb, _) => like(left),
         }
     }
 
@@ -270,8 +272,8 @@ impl Compiler<'_> {
         match (self.dialect, kind) {
             (Dialect::Clickhouse, "prefix") => format!("startsWith({left}, {right})"),
             (Dialect::Clickhouse, _) => format!("endsWith({left}, {right})"),
-            (Dialect::Duckdb, "prefix") => format!("{left} LIKE {right} || '%' ESCAPE '\\\\'"),
-            (Dialect::Duckdb, _) => format!("{left} LIKE '%' || {right} ESCAPE '\\\\'"),
+            (Dialect::Duckdb, "prefix") => format!("{left} LIKE {right} || '%' ESCAPE '\\'"),
+            (Dialect::Duckdb, _) => format!("{left} LIKE '%' || {right} ESCAPE '\\'"),
         }
     }
 
@@ -296,7 +298,7 @@ impl Compiler<'_> {
     fn pattern(&mut self, value: SqlValue, field: &Field) -> String {
         match (self.dialect, value) {
             (Dialect::Duckdb, SqlValue::Expression(expression)) => {
-                format!("replace(replace(replace({expression}, '\\\\', '\\\\\\\\'), '%', '\\\\%'), '_', '\\\\_')")
+                format!("replace(replace(replace({expression}, '\\', '\\\\'), '%', '\\%'), '_', '\\_')")
             }
             (Dialect::Duckdb, SqlValue::Value(Value::String(value))) => {
                 let escaped = value.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_");
@@ -386,6 +388,74 @@ mod tests {
         ]});
         let duckdb = compile_sql(&equality, &catalog, Dialect::Duckdb, &columns, false).unwrap();
         assert!(duckdb.sql.contains("= 'a%b'"));
+    }
+
+    #[test]
+    fn string_contains_any_and_all_compile_to_or_and_and_chains() {
+        let catalog = json!({"fields":[{"name":"title","label":"Title"}]});
+        let columns = BTreeMap::from([(
+            "title".to_owned(),
+            Column {
+                expression: "title_col".to_owned(),
+                column_type: "String".to_owned(),
+            },
+        )]);
+        let compile = |operator: &str, dialect: Dialect| {
+            let condition = json!({"combinator":"and","not":false,"rules":[
+                {"field":"title","operator":operator,"value":["a%b","c_d"]}
+            ]});
+            compile_sql(&condition, &catalog, dialect, &columns, false).unwrap()
+        };
+        let any = compile("containsAny", Dialect::Clickhouse);
+        assert_eq!(
+            any.sql,
+            "(ifNull(((positionCaseInsensitiveUTF8(title_col, {p0:String}) > 0 OR \
+             positionCaseInsensitiveUTF8(title_col, {p1:String}) > 0)), FALSE))"
+        );
+        assert_eq!(any.params["p0"], "a%b");
+        assert_eq!(any.params["p1"], "c_d");
+        let all = compile("containsAll", Dialect::Clickhouse);
+        assert!(
+            all.sql
+                .contains(" > 0 AND positionCaseInsensitiveUTF8(title_col, {p1:String}) > 0")
+        );
+        let duckdb = compile("containsAny", Dialect::Duckdb);
+        assert!(
+            duckdb
+                .sql
+                .contains("lower(title_col) LIKE '%' || lower('a\\%b') || '%'")
+        );
+        assert!(
+            duckdb
+                .sql
+                .contains(" OR lower(title_col) LIKE '%' || lower('c\\_d') || '%'")
+        );
+        assert!(
+            compile("containsAll", Dialect::Duckdb)
+                .sql
+                .contains(" AND lower(title_col) LIKE")
+        );
+    }
+
+    #[test]
+    fn duckdb_array_contains_declares_the_like_escape_character() {
+        let catalog = json!({"fields":[{"name":"tags","label":"Tags","dataType":"array"}]});
+        let columns = BTreeMap::from([(
+            "tags".to_owned(),
+            Column {
+                expression: "tags".to_owned(),
+                column_type: "VARCHAR[]".to_owned(),
+            },
+        )]);
+        let condition = json!({"combinator":"and","not":false,"rules":[
+            {"field":"tags","operator":"contains","value":"50%"}
+        ]});
+        let output = compile_sql(&condition, &catalog, Dialect::Duckdb, &columns, false).unwrap();
+        assert!(
+            output.sql.contains("lower('50\\%') || '%' ESCAPE '\\')"),
+            "{}",
+            output.sql
+        );
     }
 
     #[test]

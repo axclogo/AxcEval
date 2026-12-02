@@ -1,0 +1,70 @@
+{
+  "plan": {
+    "version": 1,
+    "plugin": "http",
+    "config": {},
+    "inputs": {
+      "item": "id"
+    },
+    "outputs": [
+      {
+        "key": "score",
+        "path": "$.items[0].score",
+        "type": "number"
+      }
+    ],
+    "precondition": {
+      "combinator": "and",
+      "not": false,
+      "rules": [
+        {
+          "field": "enabled",
+          "operator": "=",
+          "value": true
+        }
+      ]
+    },
+    "postcondition": {
+      "combinator": "and",
+      "not": false,
+      "rules": [
+        {
+          "field": "plugin.score",
+          "operator": ">=",
+          "valueSource": "field",
+          "value": "min"
+        }
+      ]
+    }
+  },
+  "catalog": {
+    "fields": [
+      {
+        "name": "id",
+        "label": "ID"
+      },
+      {
+        "name": "enabled",
+        "label": "Enabled",
+        "dataType": "boolean"
+      },
+      {
+        "name": "min",
+        "label": "Minimum",
+        "dataType": "number"
+      }
+    ]
+  },
+  "record": {
+    "id": "sample",
+    "enabled": true,
+    "min": 80
+  },
+  "result": {
+    "items": [
+      {
+        "score": 86
+      }
+    ]
+  }
+}

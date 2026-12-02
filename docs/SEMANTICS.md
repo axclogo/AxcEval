@@ -42,27 +42,25 @@ Positive operators do not match an empty field. Negative operators (`!=`, `notIn
 With `valueSource: "field"`, the rule reads its comparison value from another field of the same declared type. Both
 fields are taken from the same record.
 
-## Decisions
+## Plugin gates
 
-Decision evaluation is split around the application's model call:
+Plugin plans run an optional precondition, an external invocation, and a mandatory postcondition. A failing precondition
+skips the invocation. The caller supplies the registered implementation for AI, models, scripts, JavaScript, HTTP, or
+custom plugins; Eval only validates and evaluates the plan. There is no implicit model loader, network client, JavaScript
+engine, or fallback implementation. A plugin's opaque config is validated by that plugin.
 
-1. A failing precondition returns `skipped`.
-2. A passing precondition without an answer returns `needModel`, including a deterministic request ID, prompt and JSON
-   Schema.
-3. Calling again with the parsed answer validates every key and type, evaluates the optional postcondition, and returns
-   `decided`.
+Original fields and projected result fields coexist in the postcondition record. The reserved `plugin.` prefix prevents
+result values from replacing original fields. Projection uses the documented single-value JSONPath subset and enforces
+scalar types. Preview and final evaluation share one projection implementation.
 
-The final result requires both the model's `matched` value and the postcondition to pass. A missing postcondition passes.
-Model failures and invalid answers are errors rather than negative matches.
-
-The host supplies a runtime model allowlist. The selected model must be in that list and is part of the deterministic
-request identity. The same `request_id` is returned in both `needModel` and `decided` results. Model answers must be JSON
-objects with exactly the generated schema keys; missing keys, extra keys, wrong types, and unknown enum values are
-structured decision errors.
+AI accepts raw text and additionally parses it as a whole JSON value. Unparseable text leaves mapped JSON values absent;
+for condition evaluation only, those fields use null/empty semantics. The response text remains available as
+`plugin.text`. Thus positive comparisons against absent JSON values fail, negative operators may pass, and `null`
+explicitly checks absence. A parsed JSON value with a missing or incorrectly typed mapped output is an error.
 
 ## Evidence hooks
 
-The condition and decision APIs accept one optional synchronous evidence callback. When present, it receives one
+The condition and plugin APIs accept one optional synchronous evidence callback. When present, it receives one
 deterministic snapshot after each attempt, including failed attempts. The snapshot records the exact protocol inputs and
 the serialized result or structured error. When absent, no snapshot is constructed. The evaluator performs no storage or
 network I/O. Hosts decide whether to retain a snapshot and must supply timestamps, actor identity, redaction, access

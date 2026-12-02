@@ -18,6 +18,9 @@ const manifest = {
     "axc_eval_wasm.js",
     "axc_eval_wasm_bg.js",
     "axc_eval_wasm.d.ts",
+    "web/",
+    "node/",
+    "operators.json",
   ],
   main: "axc_eval_wasm.js",
   types: "axc_eval_wasm.d.ts",
@@ -27,6 +30,17 @@ const manifest = {
       import: "./axc_eval_wasm.js",
       default: "./axc_eval_wasm.js",
     },
+    "./web": {
+      types: "./web/axc_eval_wasm.d.ts",
+      import: "./web/axc_eval_wasm.js",
+      default: "./web/axc_eval_wasm.js",
+    },
+    "./node": {
+      types: "./node/axc_eval_wasm.d.ts",
+      require: "./node/axc_eval_wasm.js",
+      default: "./node/axc_eval_wasm.js",
+    },
+    "./operators.json": "./operators.json",
   },
 };
 
@@ -87,6 +101,32 @@ for (const [name, changed, message] of [
       exports: { ".": { ...manifest.exports["."], import: "./wrong.js" } },
     },
     /root export/,
+  ],
+  [
+    "web subpath",
+    {
+      ...manifest,
+      exports: Object.fromEntries(
+        Object.entries(manifest.exports).filter(([key]) => key !== "./web"),
+      ),
+    },
+    /\.\/web must resolve/,
+  ],
+  [
+    "node subpath",
+    {
+      ...manifest,
+      exports: { ...manifest.exports, "./node": { require: "./wrong.js" } },
+    },
+    /\.\/node must resolve/,
+  ],
+  [
+    "operators subpath",
+    {
+      ...manifest,
+      exports: { ...manifest.exports, "./operators.json": "./other.json" },
+    },
+    /operators\.json must resolve/,
   ],
 ]) {
   test(`rejects invalid ${name}`, () => {

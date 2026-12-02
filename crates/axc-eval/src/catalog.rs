@@ -86,6 +86,8 @@ pub fn operators_for(field: &Field) -> Vec<Operator> {
             scalar("notRegex"),
             list("in"),
             list("notIn"),
+            list("containsAny"),
+            list("containsAll"),
         ],
     };
     result.extend(empty());

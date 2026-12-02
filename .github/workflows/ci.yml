@@ -36,8 +36,8 @@ jobs:
           tool: cargo-llvm-cov
           fallback: none
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-      - name: Enforce non-AI core coverage
-        run: cargo llvm-cov -p axc-eval --all-targets --ignore-filename-regex 'decision\.rs' --fail-under-lines 98
+      - name: Enforce core coverage
+        run: cargo llvm-cov -p axc-eval --all-targets --fail-under-lines 98
 
   python:
     runs-on: ubuntu-latest
@@ -62,11 +62,21 @@ jobs:
         with:
           tool: wasm-pack@0.15.1
           fallback: none
-      - run: wasm-pack build crates/axc-eval-wasm --release --target nodejs --out-dir ../../dist/package
-      - run: node scripts/smoke-wasm.cjs dist/package/axc_eval_wasm.js
+      - run: wasm-pack build crates/axc-eval-wasm --release --target nodejs --out-dir ../../dist/node
+      - run: wasm-pack build crates/axc-eval-wasm --release --target web --out-dir ../../dist/web
+      - run: wasm-pack build crates/axc-eval-wasm --release --target bundler --out-dir ../../dist/package
+      - run: node scripts/smoke-wasm.cjs dist/node/axc_eval_wasm.js
       - name: Check WebAssembly size
         run: test "$(wc -c < dist/package/axc_eval_wasm_bg.wasm)" -le 1048576
-
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: node scripts/package-wasm.mjs
+      - run: node scripts/check-npm-publish.mjs dist/package/package.json --package-only
+      - run: npm pack ./dist/package --pack-destination ./dist
+      - name: Smoke-test the packed npm archive on Node 22
+        run: node scripts/smoke-npm-package.mjs "./dist/axclogo-eval-$(node -p "require('./dist/package/package.json').version").tgz"
   release-policy:
     runs-on: ubuntu-latest
     steps:

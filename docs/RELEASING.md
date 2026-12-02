@@ -70,7 +70,8 @@ and disallow traditional tokens. Trusted Publisher continues to work because it 
 
 The tag workflow:
 
-1. Builds the platform wheels and browser-bundler WebAssembly package from the tagged commit.
+1. Builds the platform wheels and the WebAssembly package (bundler root, `web/` and `node/` targets plus
+   `operators.json`) from the tagged commit, then smoke-tests the packed archive from a clean install.
 2. Rewrites and validates the npm manifest, copies the license and npm README, and enforces the 1 MiB WebAssembly
    budget.
 3. Packs the exact npm archive and passes that immutable archive to the npm job.

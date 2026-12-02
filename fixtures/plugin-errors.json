@@ -1,0 +1,82 @@
+{
+  "cases": [
+    {
+      "name": "inputField",
+      "operation": "validate",
+      "patch": {
+        "inputs": {
+          "item": "unknown"
+        }
+      },
+      "path": [
+        "inputs",
+        "item"
+      ]
+    },
+    {
+      "name": "reservedField",
+      "operation": "catalog",
+      "path": [
+        "fields"
+      ]
+    },
+    {
+      "name": "jsonPath",
+      "operation": "project",
+      "outputs": [
+        {
+          "key": "v",
+          "path": "$.*",
+          "type": "number"
+        }
+      ],
+      "result": {},
+      "path": [
+        "outputs",
+        0,
+        "path"
+      ]
+    },
+    {
+      "name": "missingOutput",
+      "operation": "project",
+      "outputs": [
+        {
+          "key": "v",
+          "path": "$.missing",
+          "type": "number"
+        }
+      ],
+      "result": {},
+      "path": [
+        "outputs",
+        "v"
+      ]
+    },
+    {
+      "name": "requestMismatch",
+      "operation": "reply",
+      "reply": {
+        "status": "ok",
+        "requestId": "other",
+        "result": {}
+      },
+      "path": [
+        "requestId"
+      ]
+    },
+    {
+      "name": "pluginFailed",
+      "operation": "reply",
+      "reply": {
+        "status": "failed",
+        "error": {
+          "code": "unavailable"
+        }
+      },
+      "path": [
+        "plugin"
+      ]
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-use axc_eval::{Issue, validate_condition, validate_decision_plan};
+use axc_eval::{Issue, validate_condition};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -39,19 +39,6 @@ fn condition_protocol_fixtures_match_exactly() {
     for case in fixture.cases {
         let catalog = merge(&fixture.catalog, case.catalog.as_ref());
         let actual = match validate_condition(&case.value, &catalog, case.options.allow_empty) {
-            Ok(actual) => actual,
-            Err(error) => panic!("{}: {error}", case.name),
-        };
-        assert_eq!(actual, case.issues, "{}", case.name);
-    }
-}
-
-#[test]
-fn decision_protocol_fixtures_match_exactly() {
-    let fixture: Fixture = serde_json::from_str(include_str!("../../../fixtures/decision.fixtures.json")).unwrap();
-    for case in fixture.cases {
-        let catalog = merge(&fixture.catalog, case.catalog.as_ref());
-        let actual = match validate_decision_plan(&case.value, &catalog) {
             Ok(actual) => actual,
             Err(error) => panic!("{}: {error}", case.name),
         };

@@ -2,6 +2,7 @@ use crate::error::PathItem;
 use serde::{Deserialize, Serialize};
 
 /// The exact result and execution trace for one condition evaluation.
+/// 一次条件求值的精确结果与执行轨迹。
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ConditionSimulation {
@@ -13,6 +14,7 @@ pub struct ConditionSimulation {
 /// A rule whose actual result contributed to the root result.
 ///
 /// A decisive rule may be matched when it sits below a negated group.
+/// 决定性规则位于取反分组之下时，也可能是命中的。
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DecisiveRule {
@@ -21,6 +23,7 @@ pub struct DecisiveRule {
 }
 
 /// One evaluated or short-circuited node in a condition tree.
+/// 条件树中一个已求值或被短路的节点。
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum ConditionTrace {
@@ -47,6 +50,7 @@ pub enum ConditionTrace {
 }
 
 /// Explains why a condition node was not evaluated.
+/// 说明条件节点未被求值的原因。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum SkipReason {

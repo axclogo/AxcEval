@@ -10,6 +10,29 @@ const expectedFiles = [
   "axc_eval_wasm.js",
   "axc_eval_wasm_bg.js",
   "axc_eval_wasm.d.ts",
+  "web/",
+  "node/",
+  "operators.json",
+];
+
+const expectedSubpaths = {
+  "./web": "./web/axc_eval_wasm.js",
+  "./node": "./node/axc_eval_wasm.js",
+  "./operators.json": "./operators.json",
+};
+
+const packagedFiles = [
+  "axc_eval_wasm_bg.wasm",
+  "axc_eval_wasm.js",
+  "axc_eval_wasm_bg.js",
+  "axc_eval_wasm.d.ts",
+  "web/axc_eval_wasm_bg.wasm",
+  "web/axc_eval_wasm.js",
+  "web/axc_eval_wasm.d.ts",
+  "node/axc_eval_wasm_bg.wasm",
+  "node/axc_eval_wasm.js",
+  "node/axc_eval_wasm.d.ts",
+  "operators.json",
 ];
 
 function isRecord(value) {
@@ -75,6 +98,12 @@ export function validateReleaseMetadata(value) {
       "Package root export must reference the generated ESM bindings and declarations",
     );
   }
+  for (const [subpath, target] of Object.entries(expectedSubpaths)) {
+    const entry = packageExports[subpath];
+    const resolved = typeof entry === "string" ? entry : (entry?.import ?? entry?.require);
+    if (resolved !== target)
+      throw new Error(`Package export ${subpath} must resolve to ${target}`);
+  }
   if (
     !Array.isArray(manifest.files) ||
     expectedFiles.some((file) => !manifest.files.includes(file))
@@ -88,7 +117,7 @@ export function validateReleaseMetadata(value) {
 }
 
 export function validatePackageDirectory(directoryUrl, manifest) {
-  for (const file of [...expectedFiles, "LICENSE", "README.md"])
+  for (const file of [...packagedFiles, "LICENSE", "README.md"])
     statSync(new URL(file, directoryUrl));
   const wasmBytes = statSync(
     new URL("axc_eval_wasm_bg.wasm", directoryUrl),

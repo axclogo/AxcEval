@@ -4,10 +4,11 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 
-/// A deterministic snapshot emitted for one condition or decision evaluation.
+/// A deterministic snapshot emitted for one condition or plugin evaluation.
 ///
 /// The snapshot contains no timestamp or storage metadata. Hosts that persist it
 /// should add their own time, actor, retention, and redaction information.
+/// 快照不含时间戳或存储元数据；持久化它的宿主应自行补充时间、操作者、保留期与脱敏信息。
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EvaluationEvidence {
@@ -18,14 +19,16 @@ pub struct EvaluationEvidence {
 }
 
 /// Identifies which evaluator produced an evidence snapshot.
+/// 标识生成证据快照的求值器。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum EvidenceKind {
     Condition,
-    Decision,
+    Plugin,
 }
 
 /// Captures either the serialized result or the structured evaluation error.
+/// 记录序列化后的结果，或结构化的求值错误。
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "status", rename_all = "camelCase")]
 pub enum EvidenceOutcome {

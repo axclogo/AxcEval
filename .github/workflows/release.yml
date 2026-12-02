@@ -55,9 +55,12 @@ jobs:
           tool: wasm-pack@0.15.1
           fallback: none
       - run: wasm-pack build crates/axc-eval-wasm --release --target bundler --out-dir ../../dist/package
+      - run: wasm-pack build crates/axc-eval-wasm --release --target web --out-dir ../../dist/web
+      - run: wasm-pack build crates/axc-eval-wasm --release --target nodejs --out-dir ../../dist/node
       - run: node scripts/package-wasm.mjs
       - run: node scripts/check-npm-publish.mjs dist/package/package.json --package-only
       - run: npm pack ./dist/package --pack-destination ./dist
+      - run: node scripts/smoke-npm-package.mjs "./dist/axclogo-eval-$(node -p "require('./dist/package/package.json').version").tgz"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: wasm-package

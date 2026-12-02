@@ -12,7 +12,7 @@
         "params": {"p0": "alpha"}
       },
       "duckdb": {
-        "sql": "(COALESCE((lower(title_col) LIKE '%' || lower('alpha') || '%' ESCAPE '\\\\'), FALSE))",
+        "sql": "(COALESCE((lower(title_col) LIKE '%' || lower('alpha') || '%' ESCAPE '\\'), FALSE))",
         "params": {}
       }
     }

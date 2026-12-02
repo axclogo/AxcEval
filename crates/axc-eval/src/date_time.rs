@@ -21,6 +21,7 @@ fn days_in_month(year: i64, month: u32) -> u32 {
 }
 
 // Howard Hinnant's civil calendar algorithm, returning days relative to 1970-01-01.
+// 使用 Howard Hinnant 的公历算法，返回相对 1970-01-01 的天数。
 fn days_from_civil(year: i64, month: u32, day: u32) -> i64 {
     let adjusted_year = year - i64::from(month <= 2);
     let era = if adjusted_year >= 0 {

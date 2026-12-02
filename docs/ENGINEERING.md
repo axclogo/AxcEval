@@ -6,7 +6,7 @@ These rules are release requirements, not preferences.
 
 Each behavior has one implementation. Rust, Python, and WebAssembly bindings delegate to the same core. APIs for
 different use cases may return different views, but they must not duplicate operator, validation, short-circuit, or
-decision semantics. Condition matching and simulation therefore use the same execution engine.
+plugin semantics. Condition matching and simulation therefore use the same execution engine.
 
 Do not keep legacy aliases, compatibility entry points, or parallel evaluators. Make intentional public changes through
 Semantic Versioning, fixtures, documentation, and migration notes instead of preserving hidden alternate behavior.
@@ -17,7 +17,7 @@ Unknown input is validated at an explicit boundary. Invalid values produce struc
 guess delimiters or locales, infer missing configuration, substitute empty values, or treat errors as negative matches.
 Documented protocol defaults are part of the contract and are not error recovery.
 
-Hosts explicitly supply runtime model allowlists, records, model answers, locales, SQL mappings, and optional callbacks.
+Hosts explicitly supply records, plugin results, SQL mappings, and optional callbacks.
 The core never discovers or substitutes them.
 
 ## Errors remain visible
