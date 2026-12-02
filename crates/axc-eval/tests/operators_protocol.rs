@@ -66,7 +66,9 @@ fn operators_for_matches_the_frozen_protocol_file() {
 }
 #[test]
 fn fixture_file_is_canonically_formatted() {
-    let text = std::fs::read_to_string(fixture_path()).unwrap();
+    // Git may check the file out with CRLF line endings on Windows; only the content layout matters.
+    // Windows 上 Git 可能以 CRLF 检出该文件；这里只比较内容排版。
+    let text = std::fs::read_to_string(fixture_path()).unwrap().replace("\r\n", "\n");
     assert_eq!(
         text,
         render(),
