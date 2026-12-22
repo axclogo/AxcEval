@@ -1,0 +1,204 @@
+{
+  "catalog": {
+    "fields": [
+      {"name": "id", "label": "ID"},
+      {"name": "title", "label": "Title"},
+      {"name": "score", "label": "Score", "dataType": "number", "valueSources": ["value", "field"]},
+      {"name": "limit", "label": "Limit", "dataType": "number"},
+      {"name": "active", "label": "Active", "dataType": "boolean"},
+      {"name": "region", "label": "Region", "dataType": "enum", "values": [{"value": "a", "label": "A"}]},
+      {"name": "tags", "label": "Tags", "dataType": "array"},
+      {"name": "legacy", "label": "Legacy", "disabled": true}
+    ]
+  },
+  "record": {
+    "id": "u1",
+    "title": "Alpha",
+    "score": 8,
+    "limit": 5,
+    "active": true,
+    "region": "a",
+    "tags": ["x"],
+    "legacy": "old"
+  },
+  "conditions": [
+    {
+      "name": "single rule",
+      "allowEmpty": false,
+      "condition": {"combinator": "and", "not": false, "rules": [
+        {"field": "title", "operator": "contains", "value": "al"}
+      ]},
+      "fields": ["title"]
+    },
+    {
+      "name": "nested groups and negation",
+      "allowEmpty": false,
+      "condition": {"combinator": "and", "not": false, "rules": [
+        {"field": "region", "operator": "=", "value": "a"},
+        {"combinator": "or", "not": true, "rules": [
+          {"field": "tags", "operator": "containsAny", "value": ["y"]},
+          {"combinator": "and", "not": false, "rules": [
+            {"field": "active", "operator": "=", "value": false}
+          ]}
+        ]}
+      ]},
+      "fields": ["region", "tags", "active"]
+    },
+    {
+      "name": "field comparison lists both sides",
+      "allowEmpty": false,
+      "condition": {"combinator": "and", "not": false, "rules": [
+        {"field": "score", "operator": ">=", "valueSource": "field", "value": "limit"}
+      ]},
+      "fields": ["score", "limit"]
+    },
+    {
+      "name": "repeated references keep the first occurrence",
+      "allowEmpty": false,
+      "condition": {"combinator": "and", "not": false, "rules": [
+        {"field": "score", "operator": ">", "value": 1},
+        {"field": "title", "operator": "!=", "value": "b"},
+        {"field": "score", "operator": ">=", "valueSource": "field", "value": "limit"},
+        {"combinator": "or", "not": false, "rules": [
+          {"field": "limit", "operator": "isNotZero", "value": null},
+          {"field": "title", "operator": "notNull", "value": null}
+        ]}
+      ]},
+      "fields": ["score", "title", "limit"]
+    },
+    {
+      "name": "short-circuited rules are still listed",
+      "allowEmpty": false,
+      "condition": {"combinator": "or", "not": false, "rules": [
+        {"field": "active", "operator": "=", "value": true},
+        {"field": "region", "operator": "in", "value": ["a"]}
+      ]},
+      "fields": ["active", "region"]
+    },
+    {
+      "name": "empty root with allowEmpty",
+      "allowEmpty": true,
+      "condition": {"combinator": "and", "not": false, "rules": []},
+      "fields": []
+    },
+    {
+      "name": "empty root without allowEmpty",
+      "allowEmpty": false,
+      "condition": {"combinator": "and", "not": false, "rules": []},
+      "error": {"kind": "conditionInvalid", "issues": [{"code": "empty", "path": ["rules"]}]}
+    },
+    {
+      "name": "unknown field",
+      "allowEmpty": false,
+      "condition": {"combinator": "and", "not": false, "rules": [
+        {"field": "title", "operator": "=", "value": "a"},
+        {"field": "missing", "operator": "=", "value": "a"}
+      ]},
+      "error": {"kind": "conditionInvalid", "issues": [
+        {"code": "unknownField", "path": ["rules", 1, "field"], "params": {"field": "missing"}}
+      ]}
+    },
+    {
+      "name": "disabled field",
+      "allowEmpty": false,
+      "condition": {"combinator": "and", "not": false, "rules": [
+        {"field": "legacy", "operator": "=", "value": "a"}
+      ]},
+      "error": {"kind": "conditionInvalid", "issues": [
+        {"code": "unknownField", "path": ["rules", 0, "field"], "params": {"field": "legacy"}}
+      ]}
+    }
+  ],
+  "plugins": [
+    {
+      "name": "plugin without precondition",
+      "plan": {
+        "version": 1,
+        "plugin": "http",
+        "config": {},
+        "inputs": {"item": "id"},
+        "outputs": [{"key": "score", "path": "$.score", "type": "number"}],
+        "precondition": null,
+        "postcondition": {"combinator": "and", "not": false, "rules": [
+          {"field": "plugin.score", "operator": ">=", "valueSource": "field", "value": "limit"}
+        ]}
+      },
+      "result": {"score": 9},
+      "fields": ["id", "limit"]
+    },
+    {
+      "name": "plugin with precondition",
+      "plan": {
+        "version": 1,
+        "plugin": "http",
+        "config": {},
+        "inputs": {"text": "title", "item": "id"},
+        "outputs": [{"key": "score", "path": "$.score", "type": "number"}],
+        "precondition": {"combinator": "and", "not": false, "rules": [
+          {"field": "active", "operator": "=", "value": true},
+          {"field": "region", "operator": "=", "value": "a"}
+        ]},
+        "postcondition": {"combinator": "and", "not": false, "rules": [
+          {"field": "plugin.score", "operator": ">", "value": 3},
+          {"field": "score", "operator": ">=", "valueSource": "field", "value": "limit"},
+          {"field": "active", "operator": "=", "value": true}
+        ]}
+      },
+      "result": {"score": 9},
+      "fields": ["active", "region", "id", "title", "score", "limit"]
+    },
+    {
+      "name": "postcondition reads only plugin outputs",
+      "plan": {
+        "version": 1,
+        "plugin": "ai",
+        "config": {},
+        "inputs": {"prompt": "title"},
+        "outputs": [{"key": "label", "path": "$.label", "type": "string"}],
+        "precondition": {"combinator": "and", "not": false, "rules": [
+          {"field": "title", "operator": "notNull", "value": null}
+        ]},
+        "postcondition": {"combinator": "or", "not": false, "rules": [
+          {"field": "plugin.text", "operator": "contains", "value": "approve"},
+          {"field": "plugin.label", "operator": "=", "value": "yes"}
+        ]}
+      },
+      "result": "approve",
+      "fields": ["title"]
+    },
+    {
+      "name": "unknown input field",
+      "plan": {
+        "version": 1,
+        "plugin": "http",
+        "config": {},
+        "inputs": {"item": "missing"},
+        "outputs": [],
+        "precondition": null,
+        "postcondition": {"combinator": "and", "not": false, "rules": [
+          {"field": "active", "operator": "=", "value": true}
+        ]}
+      },
+      "error": {"kind": "decisionInvalid", "issues": [
+        {"code": "inputField", "path": ["inputs", "item"], "params": {"detail": "missing"}}
+      ]}
+    },
+    {
+      "name": "undeclared plugin output in postcondition",
+      "plan": {
+        "version": 1,
+        "plugin": "http",
+        "config": {},
+        "inputs": {},
+        "outputs": [{"key": "score", "path": "$.score", "type": "number"}],
+        "precondition": null,
+        "postcondition": {"combinator": "and", "not": false, "rules": [
+          {"field": "plugin.other", "operator": "=", "value": 1}
+        ]}
+      },
+      "error": {"kind": "decisionInvalid", "issues": [
+        {"code": "unknownField", "path": ["postcondition", "rules", 0, "field"], "params": {"field": "plugin.other"}}
+      ]}
+    }
+  ]
+}

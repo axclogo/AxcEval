@@ -75,3 +75,32 @@ const operatorFixture = JSON.parse(readFileSync(resolve(root, 'fixtures/operator
 const toProtocol = (operators) => operators.map(({ name, valueShape }) => ({ name, valueShape }));
 assert.deepEqual(toProtocol(api.operatorsFor(stringCatalog.fields[0])), operatorFixture.string);
 console.log('WebAssembly binding: string containsAny and operators.json passed');
+
+const fields = JSON.parse(readFileSync(resolve(root, 'fixtures/fields.fixtures.json'), 'utf8'));
+const fieldsOrError = (call) => {
+	try {
+		return { fields: call() };
+	} catch (error) {
+		return { error };
+	}
+};
+const expectedFields = (testCase) => ('fields' in testCase ? { fields: testCase.fields } : { error: testCase.error });
+const pick = (names) => Object.fromEntries(names.map((name) => [name, fields.record[name]]));
+for (const testCase of fields.conditions) {
+	const actual = fieldsOrError(() => api.conditionFields(testCase.condition, fields.catalog, testCase.allowEmpty));
+	assert.deepEqual(actual, expectedFields(testCase), testCase.name);
+	if (actual.fields) {
+		api.matches(testCase.condition, fields.catalog, pick(actual.fields), testCase.allowEmpty);
+	}
+}
+for (const testCase of fields.plugins) {
+	const actual = fieldsOrError(() => api.pluginFields(testCase.plan, fields.catalog));
+	assert.deepEqual(actual, expectedFields(testCase), testCase.name);
+	if (actual.fields) {
+		const row = pick(actual.fields);
+		const start = api.evaluatePlugin(testCase.plan, fields.catalog, row);
+		const reply = { status: 'ok', requestId: start.requestId, result: testCase.result };
+		assert.equal(api.evaluatePlugin(testCase.plan, fields.catalog, row, reply).status, 'decided', testCase.name);
+	}
+}
+console.log(`WebAssembly binding: ${fields.conditions.length + fields.plugins.length} field fixtures passed`);

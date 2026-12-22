@@ -3,7 +3,8 @@
 ## Catalogs and records
 
 A catalog defines every field's name, type, options, allowed operators, and value sources. Field names are opaque keys;
-dots have no path meaning. Records are flat JSON objects and must contain every field referenced by a condition. Values
+dots have no path meaning. Records are flat JSON objects and must contain every field referenced by a condition; `condition_fields` and
+`plugin_fields` return exactly that set. Values
 must match the declared type exactly. A number is never parsed from a string, and arrays are never inferred from text.
 
 Empty values are `null`, an empty string for string and enum fields, and an empty array for array fields. Other values

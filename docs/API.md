@@ -17,6 +17,18 @@ Validates the condition and referenced record values, then returns a boolean. In
 are distinct error variants. When `evidence_callback` is present, it receives exactly one snapshot for either success or
 error. When absent, the evaluator does not construct a snapshot.
 
+## `condition_fields(condition, catalog, allow_empty)`
+Returns the names of the record fields that `matches` and `simulate_condition` require for the condition. Hosts can
+fetch exactly these values before evaluation, and editors can show which fields a condition depends on.
+- The list contains every rule `field` and, for `valueSource: "field"`, the referenced field. Record checks in
+  `matches` and `simulate_condition` use the same definition, so a record that carries these keys never fails with a
+  missing-field `recordType` error, and every listed field is required.
+- Short-circuiting does not matter: a field is listed whenever the condition references it.
+- Order is depth-first first reference; each name appears once. An empty root group accepted with `allow_empty` returns
+  an empty list.
+- Invalid catalogs return `catalog` errors and invalid conditions return `conditionInvalid` with the same issues as
+  `validate_condition`. No partial list is returned.
+The function takes no record and performs no I/O. WebAssembly exposes `conditionFields`.
 ## `simulate_condition(condition, catalog, record, allow_empty, evidence_callback)`
 
 Uses the same validator, record checks, operators, and short-circuit engine as `matches`, then returns:
@@ -104,6 +116,13 @@ Paths support root `$`, ASCII identifier keys after a dot, and canonical nonnega
 path selects exactly one value. Wildcards, filters, quoted keys, negative indices and leading-zero indices are rejected.
 Missing paths, null values and incorrect types are errors. Empty strings, zero and false retain their original values.
 
+### Required fields
+`plugin_fields(plan, catalog)` / `pluginFields` returns the original record fields the host must supply to
+`evaluate_plugin`. Both phases must receive the same record, because the request ID covers it, so the list covers
+both phases: precondition fields (as in `condition_fields`), then input source fields in parameter-name order, then
+postcondition fields. Each name appears once. `plugin.<key>` and `plugin.text` are supplied by the engine and are never
+listed. A precondition that skips the plugin at runtime does not shorten the list. Invalid plans and catalogs return the
+same errors as `validate_plugin`.
 ### Evaluation
 
 `evaluate_plugin(plan, catalog, record, reply?, evidence_callback?)` / `evaluatePlugin` returns one of:

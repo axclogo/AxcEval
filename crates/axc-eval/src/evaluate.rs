@@ -4,7 +4,7 @@ use crate::error::{AxcError, PathItem, RecordTypeError};
 use crate::evidence::{EvaluationEvidence, EvidenceKind, emit_evidence};
 use crate::model::{Catalog, ConditionGroup, ConditionNode, ConditionRule, DataType, Field};
 use crate::simulation::{ConditionSimulation, ConditionTrace, SkipReason};
-use crate::validate::validate_condition_typed;
+use crate::validate::checked_condition;
 use regex::Regex;
 use serde_json::{Map, Value};
 use std::cmp::Ordering;
@@ -78,6 +78,22 @@ pub fn simulate_condition(
     result
 }
 
+/// Lists the record fields that [`matches`] and [`simulate_condition`] require for this condition.
+///
+/// The list comes from the same definition the record check uses: every referenced field and field-reference
+/// target in first-reference order without duplicates, independent of short-circuiting. Invalid input returns the
+/// same structured errors as [`matches`].
+/// 列出 [`matches`] 与 [`simulate_condition`] 对该条件要求的记录字段；与记录检查共用同一定义，按首次引用顺序去重且与短路无关，
+/// 非法输入返回与 [`matches`] 相同的结构化错误。
+pub fn condition_fields(
+    condition_value: &Value,
+    catalog_value: &Value,
+    allow_empty: bool,
+) -> Result<Vec<String>, AxcError> {
+    let catalog = validate_catalog(catalog_value)?;
+    let condition = checked_condition(condition_value, &catalog, allow_empty)?;
+    Ok(condition.referenced_fields().into_iter().map(str::to_owned).collect())
+}
 pub(crate) fn matches_typed(
     condition_value: &Value,
     catalog: &Catalog,
@@ -94,12 +110,7 @@ fn execute_typed(
     allow_empty: bool,
     capture_trace: bool,
 ) -> Result<ConditionExecution, AxcError> {
-    let issues = validate_condition_typed(condition_value, catalog, allow_empty);
-    if !issues.is_empty() {
-        return Err(AxcError::ConditionInvalid { issues });
-    }
-    let condition: ConditionGroup = serde_json::from_value(condition_value.clone())
-        .expect("validated condition must deserialize into ConditionGroup");
+    let condition = checked_condition(condition_value, catalog, allow_empty)?;
     validate_record(&condition, catalog, record)?;
     if capture_trace {
         evaluate_group(&condition, catalog, record, Some(&[]))
@@ -114,22 +125,11 @@ fn validate_record(
     record: &Map<String, Value>,
 ) -> Result<(), RecordTypeError> {
     let fields = field_map(catalog);
-    for node in &group.rules {
-        match node {
-            ConditionNode::Group(child) => validate_record(child, catalog, record)?,
-            ConditionNode::Rule(rule) => {
-                let field = fields[rule.field.as_str()];
-                validate_record_value(field, record.get(&rule.field))?;
-                if rule.value_source.as_deref() == Some("field") {
-                    let target = rule.value.as_str().expect("validated field reference must be a string");
-                    validate_record_value(fields[target], record.get(target))?;
-                }
-            }
-        }
+    for name in group.referenced_fields() {
+        validate_record_value(fields[name], record.get(name))?;
     }
     Ok(())
 }
-
 pub(crate) fn validate_record_value(field: &Field, value: Option<&Value>) -> Result<(), RecordTypeError> {
     let valid = match value {
         Some(Value::Null) => true,

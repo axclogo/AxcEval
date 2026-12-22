@@ -1,6 +1,11 @@
 # Changelog
 All notable changes are documented here. This project follows Semantic Versioning.
 ## [Unreleased]
+
+## [0.5.0] - 2026-12-22
+
+- Add `condition_fields(condition, catalog, allow_empty)` and `plugin_fields(plan, catalog)` in Rust, Python and WebAssembly (`conditionFields`, `pluginFields`). They return the record fields evaluation requires, from the same definition the record checks use: depth-first first-reference order without duplicates, independent of short-circuiting. Plugin results cover both phases (precondition, inputs, postcondition) and exclude `plugin.*` outputs. Invalid input returns the same errors as `validate_condition` / `validate_plugin`. Protocol fixture: `fixtures/fields.fixtures.json`.
+
 ## [0.4.0] - 2026-12-02
 
 - Add versioned external plugin decisions, typed JSONPath outputs, two-phase evaluation, traces and evidence in Rust, Python and WebAssembly.

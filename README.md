@@ -15,6 +15,7 @@ and SQL column expressions explicitly.
 - Strict field catalogs and structured validation issues (`{code, path, params}`)
 - Nested `and` / `or` / `not` groups with scalar, list, range, array and typed-array operators
 - Strict record typing with no coercion or implicit path lookup
+- Required-field queries for conditions and plugin plans, so hosts fetch only the values evaluation needs
 - Plugin decisions: precondition, externally executed plugin, typed output projection, postcondition
 - Optional evidence callbacks for successful and failed condition or plugin attempts
 - Exact condition simulation traces with decisive rules and short-circuit visibility
@@ -119,8 +120,8 @@ import { initSync, matches } from "@axclogo/eval/web";
 const wasm = createRequire(import.meta.url).resolve("@axclogo/eval/web/axc_eval_wasm_bg.wasm");
 initSync({ module: await readFile(wasm) });
 ```
-The package exports `validateCatalog`, `validateCondition`, `matches`,
-`simulateCondition`, `validatePlugin`, `pluginInput`, `projectPluginOutputs`,
+The package exports `validateCatalog`, `validateCondition`, `conditionFields`, `matches`,
+`simulateCondition`, `validatePlugin`, `pluginFields`, `pluginInput`, `projectPluginOutputs`,
 `evaluatePlugin`, `compileSql`, and `operatorsFor`. Inputs and outputs are
 plain JavaScript values. The npm package is not required by Rust or Python consumers.
 

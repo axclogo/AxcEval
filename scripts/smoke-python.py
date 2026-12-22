@@ -76,11 +76,45 @@ def check_string_contains_and_operators() -> None:
 	print("Python binding: string containsAny and operators.json passed")
 
 
+def _fields_or_error(call, *args) -> dict:
+	"""Run a field query, returning fields or the structured error. 执行字段查询，返回字段或结构化错误。"""
+	try:
+		return {"fields": call(*args)}
+	except ValueError as error:
+		return {"error": json.loads(str(error))}
+
+def _expected(case: dict) -> dict:
+	"""The fixture's expected fields or error. fixture 期望的字段或错误。"""
+	return {key: case[key] for key in ("fields", "error") if key in case}
+
+def check_fields() -> None:
+	"""Field queries match fixtures and suffice for evaluation. 字段查询与 fixture 一致且足以求值。"""
+	fixture = load("fields.fixtures.json")
+	catalog, record = fixture["catalog"], fixture["record"]
+	for case in fixture["conditions"]:
+		actual = _fields_or_error(axc_eval.condition_fields, case["condition"], catalog, case["allowEmpty"])
+		if actual != _expected(case):
+			raise AssertionError(f"condition fields differ for {case['name']}")
+		if "fields" in case:
+			row = {name: record[name] for name in case["fields"]}
+			axc_eval.matches(case["condition"], catalog, row, case["allowEmpty"])
+	for case in fixture["plugins"]:
+		actual = _fields_or_error(axc_eval.plugin_fields, case["plan"], catalog)
+		if actual != _expected(case):
+			raise AssertionError(f"plugin fields differ for {case['name']}")
+		if "fields" in case:
+			row = {name: record[name] for name in case["fields"]}
+			start = axc_eval.evaluate_plugin(case["plan"], catalog, row)
+			reply = {"status": "ok", "requestId": start["requestId"], "result": case["result"]}
+			assert axc_eval.evaluate_plugin(case["plan"], catalog, row, reply)["status"] == "decided"
+	print(f"Python binding: {len(fixture['conditions']) + len(fixture['plugins'])} field fixtures passed")
+
 def main() -> None:
 	"""Run every binding check"""
 	check_simulation()
 	check_plugin()
 	check_string_contains_and_operators()
+	check_fields()
 
 
 if __name__ == "__main__":

@@ -3,7 +3,7 @@ use crate::error::AxcError;
 use crate::model::{
     Catalog, Column, ConditionGroup, ConditionNode, ConditionRule, DataType, Dialect, Field, SqlOutput,
 };
-use crate::validate::validate_condition_typed;
+use crate::validate::checked_condition;
 use serde_json::{Map, Value};
 use std::collections::BTreeMap;
 
@@ -15,18 +15,14 @@ pub fn compile_sql(
     allow_empty: bool,
 ) -> Result<SqlOutput, AxcError> {
     let catalog = validate_catalog(catalog_value)?;
-    let issues = validate_condition_typed(condition_value, &catalog, allow_empty);
-    if !issues.is_empty() {
-        return Err(AxcError::ConditionInvalid { issues });
-    }
-    for field in referenced_fields(condition_value) {
+    let condition = checked_condition(condition_value, &catalog, allow_empty)?;
+    for field in condition.referenced_fields() {
         if !columns.contains_key(field) {
             return Err(AxcError::Sql {
                 message: format!("missing SQL column mapping for field {field:?}"),
             });
         }
     }
-    let condition: ConditionGroup = serde_json::from_value(condition_value.clone()).expect("validated condition");
     let mut compiler = Compiler {
         catalog: &catalog,
         dialect,
@@ -39,30 +35,6 @@ pub fn compile_sql(
         sql,
         params: compiler.params,
     })
-}
-
-fn referenced_fields(value: &Value) -> Vec<&str> {
-    fn walk<'a>(value: &'a Value, fields: &mut Vec<&'a str>) {
-        if let Some(rules) = value.get("rules").and_then(Value::as_array) {
-            for node in rules {
-                if node.get("rules").is_some() {
-                    walk(node, fields);
-                } else {
-                    if let Some(field) = node.get("field").and_then(Value::as_str) {
-                        fields.push(field);
-                    }
-                    if node.get("valueSource").and_then(Value::as_str) == Some("field")
-                        && let Some(field) = node.get("value").and_then(Value::as_str)
-                    {
-                        fields.push(field);
-                    }
-                }
-            }
-        }
-    }
-    let mut result = Vec::new();
-    walk(value, &mut result);
-    result
 }
 
 struct Compiler<'a> {
@@ -476,7 +448,6 @@ mod tests {
             ..field.clone()
         };
         assert_eq!(clickhouse_type(&json!(["a"]), &text_field), "Array(String)");
-        assert!(referenced_fields(&Value::Null).is_empty());
         assert_eq!(literal(&Value::Null), "NULL");
         assert_eq!(literal(&json!([true, 1, "x"])), "[TRUE, 1, 'x']");
 

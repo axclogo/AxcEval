@@ -17,11 +17,11 @@ mod validate;
 
 pub use catalog::{operators_for, validate_catalog};
 pub use error::{AxcError, CatalogError, Issue, PathItem, RecordTypeError};
-pub use evaluate::{matches, simulate_condition};
+pub use evaluate::{condition_fields, matches, simulate_condition};
 pub use evidence::{EvaluationEvidence, EvidenceKind, EvidenceOutcome};
 pub use model::{Catalog, Column, ConditionGroup, DataType, Dialect, Operator, OperatorShape, SqlOutput};
 pub use simulation::{ConditionSimulation, ConditionTrace, DecisiveRule, SkipReason};
 pub use sql::compile_sql;
 pub use validate::validate_condition;
 
-pub use plugin::{evaluate_plugin, plugin_input, project_plugin_outputs, validate_plugin};
+pub use plugin::{evaluate_plugin, plugin_fields, plugin_input, project_plugin_outputs, validate_plugin};

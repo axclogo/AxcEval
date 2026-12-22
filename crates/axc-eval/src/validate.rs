@@ -1,7 +1,7 @@
 use crate::catalog::{field_map, operators_for, validate_catalog};
 use crate::date_time::{parse_date, parse_datetime};
 use crate::error::{AxcError, Issue, PathItem};
-use crate::model::{Catalog, DataType, Field, Operator, OperatorShape};
+use crate::model::{Catalog, ConditionGroup, DataType, Field, Operator, OperatorShape};
 use regex::Regex;
 use serde_json::{Map, Value};
 use std::collections::HashSet;
@@ -15,6 +15,19 @@ pub(crate) fn validate_condition_typed(value: &Value, catalog: &Catalog, allow_e
     let mut issues = Vec::new();
     check_group(value, catalog, 1, Vec::new(), allow_empty, &mut issues);
     issues
+}
+/// Validates a condition and returns its typed tree, or every issue as one structured error.
+/// 校验条件并返回类型化的条件树；有问题时以一个结构化错误返回全部问题。
+pub(crate) fn checked_condition(
+    value: &Value,
+    catalog: &Catalog,
+    allow_empty: bool,
+) -> Result<ConditionGroup, AxcError> {
+    let issues = validate_condition_typed(value, catalog, allow_empty);
+    if !issues.is_empty() {
+        return Err(AxcError::ConditionInvalid { issues });
+    }
+    Ok(serde_json::from_value(value.clone()).expect("validated condition must deserialize into ConditionGroup"))
 }
 
 fn object<'a>(

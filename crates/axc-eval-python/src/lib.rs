@@ -71,6 +71,17 @@ fn validate_condition(
     from_value(py, &issues)
 }
 
+#[pyfunction]
+#[pyo3(signature = (condition, catalog, allow_empty=false))]
+fn condition_fields(
+    py: Python<'_>,
+    condition: &Bound<'_, PyAny>,
+    catalog: &Bound<'_, PyAny>,
+    allow_empty: bool,
+) -> PyResult<Py<PyAny>> {
+    let fields = core::condition_fields(&to_value(condition)?, &to_value(catalog)?, allow_empty).map_err(core_error)?;
+    from_value(py, &fields)
+}
 #[pyfunction(name = "matches")]
 #[pyo3(signature = (condition, catalog, record, allow_empty=false, evidence_callback=None))]
 fn condition_matches(
@@ -152,6 +163,13 @@ fn validate_plugin(plan: &Bound<'_, PyAny>, catalog: &Bound<'_, PyAny>) -> PyRes
     core::validate_plugin(&to_value(plan)?, &to_value(catalog)?).map_err(core_error)
 }
 #[pyfunction]
+fn plugin_fields(py: Python<'_>, plan: &Bound<'_, PyAny>, catalog: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+    from_value(
+        py,
+        &core::plugin_fields(&to_value(plan)?, &to_value(catalog)?).map_err(core_error)?,
+    )
+}
+#[pyfunction]
 fn project_plugin_outputs(plugin: &str, outputs: &Bound<'_, PyAny>, result: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
     from_value(
         outputs.py(),
@@ -194,10 +212,12 @@ fn plugin_input(
 fn axc_eval(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(plugin_input, module)?)?;
     module.add_function(wrap_pyfunction!(validate_plugin, module)?)?;
+    module.add_function(wrap_pyfunction!(plugin_fields, module)?)?;
     module.add_function(wrap_pyfunction!(project_plugin_outputs, module)?)?;
     module.add_function(wrap_pyfunction!(evaluate_plugin, module)?)?;
     module.add_function(wrap_pyfunction!(validate_catalog, module)?)?;
     module.add_function(wrap_pyfunction!(validate_condition, module)?)?;
+    module.add_function(wrap_pyfunction!(condition_fields, module)?)?;
     module.add_function(wrap_pyfunction!(condition_matches, module)?)?;
     module.add_function(wrap_pyfunction!(simulate_condition, module)?)?;
     module.add_function(wrap_pyfunction!(compile_sql, module)?)?;

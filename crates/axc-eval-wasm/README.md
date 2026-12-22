@@ -64,8 +64,8 @@ const result = simulateCondition(condition, catalog, { score: 92 }, false);
 console.log(result.matched); // true
 ```
 
-Exports include `validateCatalog`, `validateCondition`, `matches`, `simulateCondition`,
-`validatePlugin`, `pluginInput`, `projectPluginOutputs`, `evaluatePlugin`, `compileSql` and
+Exports include `validateCatalog`, `validateCondition`, `conditionFields`, `matches`, `simulateCondition`,
+`validatePlugin`, `pluginFields`, `pluginInput`, `projectPluginOutputs`, `evaluatePlugin`, `compileSql` and
 `operatorsFor`. Inputs and outputs are plain JavaScript values. Invalid data throws
 structured errors; the evaluator does not coerce values or turn errors into negative matches.
 

@@ -3,7 +3,7 @@
 use crate::error::{AxcError, Issue, PathItem};
 use crate::evaluate::validate_record_value;
 use crate::evidence::{canonical_json, emit_evidence};
-use crate::model::{Catalog, DataType, Field};
+use crate::model::{Catalog, ConditionGroup, DataType, Field};
 use crate::{EvaluationEvidence, EvidenceKind, simulate_condition, validate_catalog};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -286,6 +286,36 @@ pub fn validate_plugin(plan: &Value, catalog: &Value) -> Result<(), AxcError> {
     checked(plan, catalog).map(|_| ())
 }
 
+/// Lists the original record fields the host must supply to [`evaluate_plugin`] for this plan.
+///
+/// Both phases receive the same record, because the request identity covers it, so the list joins precondition
+/// fields, input sources and postcondition fields in that order without duplicates. Plugin outputs are excluded:
+/// the engine supplies them. Invalid input returns the same structured errors as [`validate_plugin`].
+/// 列出宿主调用 [`evaluate_plugin`] 时必须提供的原始字段。两个阶段使用同一条记录（请求标识覆盖记录），因此按前置条件字段、
+/// 输入来源字段、后置条件字段的顺序合并去重；插件输出由引擎提供，不在其中。非法输入返回与 [`validate_plugin`] 相同的结构化错误。
+pub fn plugin_fields(plan: &Value, catalog: &Value) -> Result<Vec<String>, AxcError> {
+    let (p, _) = checked(plan, catalog)?;
+    let gate = |value: &Value| -> ConditionGroup {
+        serde_json::from_value(value.clone()).expect("validated plugin gate must deserialize into ConditionGroup")
+    };
+    let pre = (!p.precondition.is_null()).then(|| gate(&p.precondition));
+    let post = gate(&p.postcondition);
+    // Output fields live in the reserved `plugin.` namespace, which validation keeps out of the original catalog.
+    // 输出字段位于保留的 `plugin.` 命名空间，校验保证原始目录中不存在该前缀。
+    let post_fields = post
+        .referenced_fields()
+        .into_iter()
+        .filter(|name| !name.starts_with("plugin."));
+    let mut seen = HashSet::new();
+    Ok(pre
+        .iter()
+        .flat_map(ConditionGroup::referenced_fields)
+        .chain(p.inputs.values().map(String::as_str))
+        .chain(post_fields)
+        .filter(|name| seen.insert(*name))
+        .map(str::to_owned)
+        .collect())
+}
 /// Run a gate or complete a correlated request. All plugin execution and I/O belong to the caller.
 /// 执行一个门或完成一次带关联的请求；插件的执行与 I/O 全部由调用方负责。
 pub fn evaluate_plugin(

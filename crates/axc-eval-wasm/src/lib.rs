@@ -64,6 +64,11 @@ pub fn validate_condition(condition: JsValue, catalog: JsValue, allow_empty: boo
     output(&issues)
 }
 
+#[wasm_bindgen(js_name = conditionFields)]
+pub fn condition_fields(condition: JsValue, catalog: JsValue, allow_empty: bool) -> Result<JsValue, JsValue> {
+    let fields = axc_eval::condition_fields(&value(&condition)?, &value(&catalog)?, allow_empty).map_err(error)?;
+    output(&fields)
+}
 #[wasm_bindgen(js_name = matches)]
 pub fn matches_js(
     condition: JsValue,
@@ -133,6 +138,10 @@ pub fn validate_plugin(plan: JsValue, catalog: JsValue) -> Result<(), JsValue> {
     axc_eval::validate_plugin(&value(&plan)?, &value(&catalog)?).map_err(error)
 }
 
+#[wasm_bindgen(js_name = pluginFields)]
+pub fn plugin_fields(plan: JsValue, catalog: JsValue) -> Result<JsValue, JsValue> {
+    output(&axc_eval::plugin_fields(&value(&plan)?, &value(&catalog)?).map_err(error)?)
+}
 #[wasm_bindgen(js_name = projectPluginOutputs)]
 pub fn project_plugin_outputs(plugin: &str, outputs: JsValue, result: JsValue) -> Result<JsValue, JsValue> {
     output(&axc_eval::project_plugin_outputs(plugin, &value(&outputs)?, &value(&result)?).map_err(error)?)
