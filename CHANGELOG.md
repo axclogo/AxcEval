@@ -2,6 +2,11 @@
 All notable changes are documented here. This project follows Semantic Versioning.
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-23
+
+- Add `report_condition`, `skip_condition` and `report_plugin` across Rust, Python and WebAssembly (`reportCondition`, `skipCondition`, `reportPlugin`). Reports include typed operands, recursive skipped trees, decisive rules and plugin pre/post phases, using the existing evaluator and structured errors. Closes #19.
+- Export shared, discriminated report types from all npm runtime entries; `reportPlugin` accepts a three-argument first-phase call in TypeScript. Verify installed packages under NodeNext and Bundler resolution.
+
 ## [0.5.0] - 2026-12-22
 
 - Add `condition_fields(condition, catalog, allow_empty)` and `plugin_fields(plan, catalog)` in Rust, Python and WebAssembly (`conditionFields`, `pluginFields`). They return the record fields evaluation requires, from the same definition the record checks use: depth-first first-reference order without duplicates, independent of short-circuiting. Plugin results cover both phases (precondition, inputs, postcondition) and exclude `plugin.*` outputs. Invalid input returns the same errors as `validate_condition` / `validate_plugin`. Protocol fixture: `fixtures/fields.fixtures.json`.

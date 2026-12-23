@@ -325,63 +325,132 @@ pub fn evaluate_plugin(
     reply: Option<&Value>,
     evidence: Option<&mut dyn FnMut(&EvaluationEvidence)>,
 ) -> Result<Value, AxcError> {
-    let run = || {
-        let (p, post_catalog) = checked(plan, catalog)?;
-        let row = record
-            .as_object()
-            .ok_or_else(|| issue("type", vec!["record".into()], "object"))?;
-        let pre = if p.precondition.is_null() {
-            None
-        } else {
-            Some(simulate_condition(&p.precondition, catalog, row, false, None)?)
-        };
-        if pre.as_ref().is_some_and(|t| !t.matched) {
-            if reply.is_some() {
-                return Err(issue("requestMismatch", vec!["reply".into()], "precondition skipped"));
-            }
-            return Ok(json!({"status":"skipped","pre":pre}));
-        }
-        let input = select_inputs(&p.inputs, &post_catalog, row)?;
-        let request_id = format!(
-            "{:x}",
-            Sha256::digest(canonical_json(&json!([plan, catalog, record])).as_bytes())
-        );
-        let Some(reply) = reply else {
-            return Ok(json!({"status":"needPlugin","requestId":request_id,"input":input,"pre":pre}));
-        };
-        let reply: Reply =
-            serde_json::from_value(reply.clone()).map_err(|e| issue("type", vec!["reply".into()], e.to_string()))?;
-        let (id, result) = match reply {
-            Reply::Ok { request_id, result } => (request_id, Ok(result)),
-            Reply::Failed { request_id, error } => (request_id, Err(error)),
-        };
-        if id != request_id {
-            return Err(issue("requestMismatch", vec!["requestId".into()], id));
-        }
-        let raw = result.map_err(|e| issue("pluginFailed", vec!["plugin".into()], e))?;
-        let ai = p.plugin == "ai";
-        let mapped = extract(ai, &projections(&p.outputs, ai)?, &raw)?;
-        let mut post_row = row.clone();
-        // An unavailable AI JSON source is empty for condition operators. The projection itself preserves absence.
-        // AI 的 JSON 来源不可用时，对条件运算符视为空；投影本身保留缺失状态。
-        for o in &p.outputs {
-            post_row.insert(
-                format!("plugin.{}", o.key),
-                mapped.get(&o.key).cloned().unwrap_or(Value::Null),
-            );
-        }
-        if ai {
-            post_row.insert("plugin.text".into(), raw);
-        }
-        let post = simulate_condition(&p.postcondition, &json!(post_catalog), &post_row, false, None)?;
-        Ok(json!({"status":"decided","requestId":id,"pre":pre,"post":post,"matched":post.matched,"outputs":mapped}))
-    };
-    let result = run();
+    plugin_attempt([plan, catalog, record], reply, evidence, false)
+}
+
+/// Run the same plugin protocol with render-ready pre/post condition reports.
+/// 使用同一插件协议求值，前后置条件返回可渲染报告。
+pub fn report_plugin(
+    plan: &Value,
+    catalog: &Value,
+    record: &Value,
+    reply: Option<&Value>,
+    evidence: Option<&mut dyn FnMut(&EvaluationEvidence)>,
+) -> Result<Value, AxcError> {
+    plugin_attempt([plan, catalog, record], reply, evidence, true)
+}
+
+fn plugin_attempt(
+    values: [&Value; 3],
+    reply: Option<&Value>,
+    evidence: Option<&mut dyn FnMut(&EvaluationEvidence)>,
+    report: bool,
+) -> Result<Value, AxcError> {
+    let [plan, catalog, record] = values;
+    let result = run_plugin(values, reply, report);
     emit_evidence(
         EvidenceKind::Plugin,
-        || json!({"plan":plan,"catalog":catalog,"record":record,"reply":reply}),
+        || {
+            let mut input = json!({"plan":plan,"catalog":catalog,"record":record,"reply":reply});
+            if report {
+                input["operation"] = json!("report");
+            }
+            input
+        },
         &result,
         evidence,
     );
     result
+}
+
+fn gate(condition: &Value, catalog: &Value, row: &Map<String, Value>, report: bool) -> Result<Value, AxcError> {
+    if report {
+        crate::report_condition(condition, catalog, row, false, None).map(|value| json!(value))
+    } else {
+        simulate_condition(condition, catalog, row, false, None).map(|value| json!(value))
+    }
+}
+
+fn run_plugin(values: [&Value; 3], reply: Option<&Value>, report: bool) -> Result<Value, AxcError> {
+    let [plan, catalog, record] = values;
+    let (p, post_catalog) = checked(plan, catalog)?;
+    let row = record
+        .as_object()
+        .ok_or_else(|| issue("type", vec!["record".into()], "object"))?;
+    let pre = if p.precondition.is_null() {
+        None
+    } else {
+        Some(gate(&p.precondition, catalog, row, report)?)
+    };
+    if pre.as_ref().is_some_and(|t| t["matched"] == false) {
+        if reply.is_some() {
+            return Err(issue("requestMismatch", vec!["reply".into()], "precondition skipped"));
+        }
+        return pending_report(json!({"status":"skipped","pre":pre}), &p, &post_catalog, report);
+    }
+    let input = select_inputs(&p.inputs, &post_catalog, row)?;
+    let request_id = format!(
+        "{:x}",
+        Sha256::digest(canonical_json(&json!([plan, catalog, record])).as_bytes())
+    );
+    let Some(reply) = reply else {
+        return pending_report(
+            json!({"status":"needPlugin","requestId":request_id,"input":input,"pre":pre}),
+            &p,
+            &post_catalog,
+            report,
+        );
+    };
+    let raw = checked_reply(reply, &request_id)?;
+    let (mapped, post_row) = post_record(&p, row, raw)?;
+    let post = gate(&p.postcondition, &json!(post_catalog), &post_row, report)?;
+    let mut result = json!({"status":"decided","requestId":request_id,"pre":pre,"post":post,"matched":post["matched"],"outputs":mapped});
+    if report {
+        result["schemaVersion"] = json!(1);
+    }
+    Ok(result)
+}
+
+fn checked_reply(reply: &Value, request_id: &str) -> Result<Value, AxcError> {
+    let reply: Reply =
+        serde_json::from_value(reply.clone()).map_err(|e| issue("type", vec!["reply".into()], e.to_string()))?;
+    let (id, result) = match reply {
+        Reply::Ok { request_id, result } => (request_id, Ok(result)),
+        Reply::Failed { request_id, error } => (request_id, Err(error)),
+    };
+    if id != request_id {
+        return Err(issue("requestMismatch", vec!["requestId".into()], id));
+    }
+    result.map_err(|e| issue("pluginFailed", vec!["plugin".into()], e))
+}
+
+fn post_record(p: &Plan, row: &Map<String, Value>, raw: Value) -> Result<(Value, Map<String, Value>), AxcError> {
+    let ai = p.plugin == "ai";
+    let mapped = extract(ai, &projections(&p.outputs, ai)?, &raw)?;
+    let mut post_row = row.clone();
+    // An unavailable AI JSON source is empty for condition operators. The projection itself preserves absence.
+    // AI 的 JSON 来源不可用时，对条件运算符视为空；投影本身保留缺失状态。
+    for o in &p.outputs {
+        post_row.insert(
+            format!("plugin.{}", o.key),
+            mapped.get(&o.key).cloned().unwrap_or(Value::Null),
+        );
+    }
+    if ai {
+        post_row.insert("plugin.text".into(), raw);
+    }
+    Ok((json!(mapped), post_row))
+}
+
+fn pending_report(mut result: Value, p: &Plan, catalog: &Catalog, report: bool) -> Result<Value, AxcError> {
+    if report {
+        let reason = if result["status"] == "skipped" {
+            crate::ReportSkipReason::PreconditionFailed
+        } else {
+            crate::ReportSkipReason::AwaitingPlugin
+        };
+        result["schemaVersion"] = json!(1);
+        result["post"] = json!(crate::skip_condition(&p.postcondition, &json!(catalog), false, reason)?);
+    }
+    Ok(result)
 }

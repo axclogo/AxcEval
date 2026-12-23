@@ -11,6 +11,7 @@ mod evaluate;
 mod evidence;
 mod model;
 mod plugin;
+mod report;
 mod simulation;
 mod sql;
 mod validate;
@@ -20,8 +21,13 @@ pub use error::{AxcError, CatalogError, Issue, PathItem, RecordTypeError};
 pub use evaluate::{condition_fields, matches, simulate_condition};
 pub use evidence::{EvaluationEvidence, EvidenceKind, EvidenceOutcome};
 pub use model::{Catalog, Column, ConditionGroup, DataType, Dialect, Operator, OperatorShape, SqlOutput};
+pub use report::{
+    ConditionReport, ReportNode, ReportOperands, ReportSkipReason, ReportState, report_condition, skip_condition,
+};
 pub use simulation::{ConditionSimulation, ConditionTrace, DecisiveRule, SkipReason};
 pub use sql::compile_sql;
 pub use validate::validate_condition;
 
-pub use plugin::{evaluate_plugin, plugin_fields, plugin_input, project_plugin_outputs, validate_plugin};
+pub use plugin::{
+    evaluate_plugin, plugin_fields, plugin_input, project_plugin_outputs, report_plugin, validate_plugin,
+};

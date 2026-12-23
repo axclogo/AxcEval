@@ -104,3 +104,25 @@ for (const testCase of fields.plugins) {
 	}
 }
 console.log(`WebAssembly binding: ${fields.conditions.length + fields.plugins.length} field fixtures passed`);
+
+const reportFixture = JSON.parse(readFileSync(resolve(root, 'fixtures/report.fixtures.json'), 'utf8'));
+const reportArgs = [reportFixture.condition, reportFixture.catalog, reportFixture.record, false];
+const reportSnapshots = [];
+assert.deepEqual(api.reportCondition(...reportArgs, (s) => reportSnapshots.push(s)), reportFixture.expected);
+assert.equal(reportSnapshots.length, 1);
+assert.deepEqual(reportSnapshots[0].outcome.result, reportFixture.expected);
+assert.deepEqual(api.skipCondition(reportFixture.condition, reportFixture.catalog, 'earlierBranchMatched', false),
+	reportFixture.skipExpected);
+const pluginReport = api.reportPlugin(plugin.plan, plugin.catalog, plugin.record);
+assert.equal(pluginReport.requestId, request.requestId);
+assert.equal(pluginReport.post.trace.reason, 'awaitingPlugin');
+const completedReport = api.reportPlugin(plugin.plan, plugin.catalog, plugin.record, reply);
+assert.equal(completedReport.matched, true);
+assert.equal(completedReport.post.schemaVersion, 1);
+assert.throws(() => api.reportCondition(...reportArgs, () => { throw new Error('callback failed'); }), /callback failed/);
+assert.throws(() => api.reportPlugin(plugin.plan, plugin.catalog, plugin.record, undefined,
+	() => { throw new Error('callback failed'); }), /callback failed/);
+assert.throws(() => api.skipCondition(reportFixture.condition, reportFixture.catalog, 'invalid', false));
+assert.throws(() => api.reportCondition(reportFixture.condition, reportFixture.catalog, {}, false),
+	(error) => error.kind === 'recordType');
+console.log('WebAssembly binding: reports, recursive skips, plugin phases and callbacks passed');

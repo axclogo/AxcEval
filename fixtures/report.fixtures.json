@@ -1,0 +1,58 @@
+{
+  "catalog": {"fields": [
+    {"name": "score", "label": "信用分", "dataType": "number", "valueSources": ["value", "field"]},
+    {"name": "minimum", "label": "最低分", "dataType": "number"},
+    {"name": "active", "label": "已启用", "dataType": "boolean"},
+    {"name": "title", "label": "标题", "dataType": "string"}
+  ]},
+  "condition": {"combinator": "and", "not": false, "rules": [
+    {"field": "score", "operator": ">=", "valueSource": "field", "value": "minimum"},
+    {"field": "active", "operator": "=", "value": true},
+    {"combinator": "or", "not": true, "rules": [
+      {"field": "title", "operator": "notNull", "value": null}
+    ]}
+  ]},
+  "record": {"score": 80, "minimum": 60, "active": false, "title": "not evaluated"},
+  "expected": {
+    "schemaVersion": 1,
+    "matched": false,
+    "trace": {
+      "kind": "group", "path": [], "combinator": "and", "negated": false,
+      "status": "notMatched", "rawMatched": false, "shortCircuitAt": 1,
+      "children": [
+        {"kind": "rule", "path": ["rules", 0], "field": "score", "label": "信用分", "dataType": "number",
+         "operator": ">=", "valueSource": "field", "value": "minimum", "status": "matched",
+         "operands": {"actual": 80, "expected": 60}},
+        {"kind": "rule", "path": ["rules", 1], "field": "active", "label": "已启用", "dataType": "boolean",
+         "operator": "=", "valueSource": "value", "value": true, "status": "notMatched",
+         "operands": {"actual": false, "expected": true}},
+        {"kind": "group", "path": ["rules", 2], "combinator": "or", "negated": true,
+         "status": "skipped", "reason": "andShortCircuit", "children": [
+           {"kind": "rule", "path": ["rules", 2, "rules", 0], "field": "title", "label": "标题",
+            "dataType": "string", "operator": "notNull", "valueSource": "value", "value": null,
+            "status": "skipped", "reason": "andShortCircuit"}
+         ]}
+      ]
+    },
+    "decisiveRules": [{"path": ["rules", 1], "matched": false}]
+  },
+  "skipExpected": {
+    "schemaVersion": 1,
+    "trace": {
+      "kind": "group", "path": [], "combinator": "and", "negated": false,
+      "status": "skipped", "reason": "earlierBranchMatched", "children": [
+        {"kind": "rule", "path": ["rules", 0], "field": "score", "label": "信用分", "dataType": "number",
+         "operator": ">=", "valueSource": "field", "value": "minimum", "status": "skipped", "reason": "earlierBranchMatched"},
+        {"kind": "rule", "path": ["rules", 1], "field": "active", "label": "已启用", "dataType": "boolean",
+         "operator": "=", "valueSource": "value", "value": true, "status": "skipped", "reason": "earlierBranchMatched"},
+        {"kind": "group", "path": ["rules", 2], "combinator": "or", "negated": true,
+         "status": "skipped", "reason": "earlierBranchMatched", "children": [
+           {"kind": "rule", "path": ["rules", 2, "rules", 0], "field": "title", "label": "标题",
+            "dataType": "string", "operator": "notNull", "valueSource": "value", "value": null,
+            "status": "skipped", "reason": "earlierBranchMatched"}
+         ]}
+      ]
+    },
+    "decisiveRules": []
+  }
+}

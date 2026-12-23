@@ -103,6 +103,24 @@ manifest.exports = {
   "./operators.json": "./operators.json",
   "./package.json": "./package.json",
 };
+copyFileSync(
+  new URL('../crates/axc-eval-wasm/report.d.ts', import.meta.url),
+  new URL('report.d.ts', packageDirectory),
+);
+manifest.files.push('report.d.ts');
+// Replace generated any signatures with the shared contract; fail if generation changes.
+// 用共享契约替换生成的 any 签名；生成结构变化时直接失败。
+for (const target of ['', 'web/', 'node/']) {
+  const declaration = new URL(`${target}axc_eval_wasm.d.ts`, packageDirectory);
+  let text = readFileSync(declaration, 'utf8');
+  for (const name of ['reportCondition', 'skipCondition', 'reportPlugin']) {
+    const pattern = new RegExp(`^export function ${name}\\([^\\n]*\\): any;\\r?$`, 'gm');
+    if ([...text.matchAll(pattern)].length !== 1) throw new Error(`Expected one generated declaration for ${name}`);
+    text = text.replace(pattern, '');
+  }
+  const prefix = target ? '../' : './';
+  writeFileSync(declaration, `${text}\nexport * from '${prefix}report.js';\n`);
+}
 manifest.publishConfig = {
   access: "public",
   registry: "https://registry.npmjs.org",

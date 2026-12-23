@@ -28,6 +28,13 @@ export function check(api) {
   assert.equal(api.matches(condition, catalog, { text: "Hello world" }, false), true);
   assert.equal(api.matches(condition, catalog, { text: null }, false), false);
   assert.equal(api.simulateCondition(condition, catalog, { text: "x" }, false).matched, false);
+  const report = api.reportCondition(condition, catalog, { text: "Hello world" }, false);
+  assert.equal(report.schemaVersion, 1);
+  assert.equal(report.trace.children[0].operands.actual, "Hello world");
+  const skipped = api.skipCondition(condition, catalog, "earlierBranchMatched", false);
+  assert.equal(skipped.trace.children[0].status, "skipped");
+  assert.equal(Object.hasOwn(skipped.trace.children[0], "operands"), false);
+  assert.equal(typeof api.reportPlugin, "function");
 }
 export const expected = JSON.parse(readFileSync("operators.expected.json", "utf8"));
 `;
@@ -75,6 +82,19 @@ console.log("npm ./operators.json: ok");
 `,
   );
   for (const file of ["node-cjs.cjs", "node-esm.mjs", "web-node.mjs", "operators.mjs"]) run(file);
+  // Compile the installed archive, including rejected invalid report states, for every entry.
+  // 针对安装后的归档验证各入口类型，并确认非法报告状态被编译器拒绝。
+  const consumer = readFileSync(join(root, 'fixtures/report-consumer.ts'), 'utf8');
+  for (const [name, entry] of [['root', '@axclogo/eval'], ['web', '@axclogo/eval/web'], ['node', '@axclogo/eval/node']]) {
+    writeFileSync(join(directory, `${name}.ts`), consumer.replaceAll("'@axclogo/eval'", `'${entry}'`));
+  }
+  for (const [module, resolution] of [['NodeNext', 'NodeNext'], ['ESNext', 'Bundler']]) {
+    execFileSync('npm', ['exec', '--yes', '--package=typescript@5.9.3', '--', 'tsc',
+      '--strict', '--exactOptionalPropertyTypes', '--noEmit', '--target', 'ES2022',
+      '--module', module, '--moduleResolution', resolution, 'root.ts', 'web.ts', 'node.ts'],
+      { cwd: directory, stdio: 'inherit' });
+  }
+  console.log('npm TypeScript: all report entry points, narrowing and rejected states passed');
 } finally {
   rmSync(directory, { recursive: true, force: true });
 }

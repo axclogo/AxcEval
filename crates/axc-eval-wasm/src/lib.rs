@@ -169,3 +169,50 @@ pub fn evaluate_plugin(
 pub fn plugin_input(bindings: JsValue, catalog: JsValue, record: JsValue) -> Result<JsValue, JsValue> {
     output(&axc_eval::plugin_input(&value(&bindings)?, &value(&catalog)?, &value(&record)?).map_err(error)?)
 }
+
+#[wasm_bindgen(js_name = reportCondition)]
+pub fn report_condition(
+    condition: JsValue,
+    catalog: JsValue,
+    record: JsValue,
+    allow_empty: bool,
+    evidence_callback: Option<js_sys::Function>,
+) -> Result<JsValue, JsValue> {
+    let (condition, catalog, record) = (value(&condition)?, value(&catalog)?, value(&record)?);
+    let row = record
+        .as_object()
+        .ok_or_else(|| JsValue::from_str("record must be an object"))?;
+    output(&evaluate_with_callback(evidence_callback, |sink| {
+        axc_eval::report_condition(&condition, &catalog, row, allow_empty, sink)
+    })?)
+}
+
+#[wasm_bindgen(js_name = skipCondition)]
+pub fn skip_condition(
+    condition: JsValue,
+    catalog: JsValue,
+    reason: &str,
+    allow_empty: bool,
+) -> Result<JsValue, JsValue> {
+    let reason = serde_json::from_value(Value::String(reason.into())).map_err(js_error)?;
+    output(&axc_eval::skip_condition(&value(&condition)?, &value(&catalog)?, allow_empty, reason).map_err(error)?)
+}
+
+#[wasm_bindgen(js_name = reportPlugin)]
+pub fn report_plugin(
+    plan: JsValue,
+    catalog: JsValue,
+    record: JsValue,
+    reply: JsValue,
+    evidence_callback: Option<js_sys::Function>,
+) -> Result<JsValue, JsValue> {
+    let (plan, catalog, record) = (value(&plan)?, value(&catalog)?, value(&record)?);
+    let reply = if reply.is_null() || reply.is_undefined() {
+        None
+    } else {
+        Some(value(&reply)?)
+    };
+    output(&evaluate_with_callback(evidence_callback, |sink| {
+        axc_eval::report_plugin(&plan, &catalog, &record, reply.as_ref(), sink)
+    })?)
+}

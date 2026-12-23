@@ -57,9 +57,9 @@ pub fn simulate_condition(
 ) -> Result<ConditionSimulation, AxcError> {
     let result = validate_catalog(catalog_value)
         .map_err(AxcError::from)
-        .and_then(|catalog| execute_typed(condition_value, &catalog, record, allow_empty, true))
-        .map(|execution| {
-            ConditionSimulation::from_trace(execution.trace.expect("simulation always captures the root trace"))
+        .and_then(|catalog| {
+            let condition = checked_condition(condition_value, &catalog, allow_empty)?;
+            simulate_validated(&condition, &catalog, record)
         });
     emit_evidence(
         EvidenceKind::Condition,
@@ -100,23 +100,25 @@ pub(crate) fn matches_typed(
     record: &Map<String, Value>,
     allow_empty: bool,
 ) -> Result<bool, AxcError> {
-    Ok(execute_typed(condition_value, catalog, record, allow_empty, false)?.matched)
-}
-
-fn execute_typed(
-    condition_value: &Value,
-    catalog: &Catalog,
-    record: &Map<String, Value>,
-    allow_empty: bool,
-    capture_trace: bool,
-) -> Result<ConditionExecution, AxcError> {
     let condition = checked_condition(condition_value, catalog, allow_empty)?;
     validate_record(&condition, catalog, record)?;
-    if capture_trace {
-        evaluate_group(&condition, catalog, record, Some(&[]))
-    } else {
-        evaluate_group(&condition, catalog, record, None)
-    }
+    Ok(evaluate_group(&condition, catalog, record, None)?.matched)
+}
+
+/// Execute an already validated tree; simulation and reports share this trace path.
+/// 对已校验的条件树求值；模拟与报告共用此轨迹路径，仅在此检查记录。
+pub(crate) fn simulate_validated(
+    condition: &ConditionGroup,
+    catalog: &Catalog,
+    record: &Map<String, Value>,
+) -> Result<ConditionSimulation, AxcError> {
+    validate_record(condition, catalog, record)?;
+    let execution = evaluate_group(condition, catalog, record, Some(&[]))?;
+    Ok(ConditionSimulation::from_trace(
+        execution
+            .trace
+            .expect("trace-enabled execution captures the root trace"),
+    ))
 }
 
 fn validate_record(

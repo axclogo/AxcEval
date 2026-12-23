@@ -210,6 +210,9 @@ fn plugin_input(
 
 #[pymodule]
 fn axc_eval(module: &Bound<'_, PyModule>) -> PyResult<()> {
+    module.add_function(wrap_pyfunction!(report_condition, module)?)?;
+    module.add_function(wrap_pyfunction!(skip_condition, module)?)?;
+    module.add_function(wrap_pyfunction!(report_plugin, module)?)?;
     module.add_function(wrap_pyfunction!(plugin_input, module)?)?;
     module.add_function(wrap_pyfunction!(validate_plugin, module)?)?;
     module.add_function(wrap_pyfunction!(plugin_fields, module)?)?;
@@ -223,4 +226,61 @@ fn axc_eval(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(compile_sql, module)?)?;
     module.add_function(wrap_pyfunction!(operators_for, module)?)?;
     Ok(())
+}
+
+#[pyfunction]
+#[pyo3(signature = (condition, catalog, record, allow_empty=false, evidence_callback=None))]
+fn report_condition(
+    condition: &Bound<'_, PyAny>,
+    catalog: &Bound<'_, PyAny>,
+    record: &Bound<'_, PyAny>,
+    allow_empty: bool,
+    evidence_callback: Option<&Bound<'_, PyAny>>,
+) -> PyResult<Py<PyAny>> {
+    let py = condition.py();
+    let (condition, catalog, record) = (to_value(condition)?, to_value(catalog)?, to_value(record)?);
+    let row = record
+        .as_object()
+        .ok_or_else(|| PyValueError::new_err("record must be an object"))?;
+    from_value(
+        py,
+        &evaluate_with_callback(py, evidence_callback, |sink| {
+            core::report_condition(&condition, &catalog, row, allow_empty, sink)
+        })?,
+    )
+}
+
+#[pyfunction]
+#[pyo3(signature = (condition, catalog, reason, allow_empty=false))]
+fn skip_condition(
+    condition: &Bound<'_, PyAny>,
+    catalog: &Bound<'_, PyAny>,
+    reason: &str,
+    allow_empty: bool,
+) -> PyResult<Py<PyAny>> {
+    let reason = serde_json::from_value(Value::String(reason.into())).map_err(value_error)?;
+    from_value(
+        condition.py(),
+        &core::skip_condition(&to_value(condition)?, &to_value(catalog)?, allow_empty, reason).map_err(core_error)?,
+    )
+}
+
+#[pyfunction]
+#[pyo3(signature = (plan, catalog, record, reply=None, evidence_callback=None))]
+fn report_plugin(
+    plan: &Bound<'_, PyAny>,
+    catalog: &Bound<'_, PyAny>,
+    record: &Bound<'_, PyAny>,
+    reply: Option<&Bound<'_, PyAny>>,
+    evidence_callback: Option<&Bound<'_, PyAny>>,
+) -> PyResult<Py<PyAny>> {
+    let py = plan.py();
+    let (plan, catalog, record) = (to_value(plan)?, to_value(catalog)?, to_value(record)?);
+    let reply = reply.map(to_value).transpose()?;
+    from_value(
+        py,
+        &evaluate_with_callback(py, evidence_callback, |sink| {
+            core::report_plugin(&plan, &catalog, &record, reply.as_ref(), sink)
+        })?,
+    )
 }

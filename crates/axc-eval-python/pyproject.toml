@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "axc-eval"
-version = "0.5.0"
+version = "0.6.0"
 description = "Deterministic evaluator for typed condition trees and plugin decision plans"
 requires-python = ">=3.11"
 license = "Apache-2.0"

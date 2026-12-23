@@ -109,12 +109,49 @@ def check_fields() -> None:
 			assert axc_eval.evaluate_plugin(case["plan"], catalog, row, reply)["status"] == "decided"
 	print(f"Python binding: {len(fixture['conditions']) + len(fixture['plugins'])} field fixtures passed")
 
+def check_reports() -> None:
+	"""Reports share the frozen protocol and propagate callback errors. 报告遵循冻结协议并传播回调错误。"""
+	f = load("report.fixtures.json")
+	args = (f["condition"], f["catalog"], f["record"], False)
+	snapshots = []
+	assert axc_eval.report_condition(*args, snapshots.append) == f["expected"]
+	assert len(snapshots) == 1 and snapshots[0]["outcome"]["result"] == f["expected"]
+	assert axc_eval.skip_condition(*args[:2], "earlierBranchMatched") == f["skipExpected"]
+	p = load("plugin.json")
+	plugin_args = (p["plan"], p["catalog"], p["record"])
+	start = axc_eval.report_plugin(*plugin_args)
+	assert start["post"]["trace"]["reason"] == "awaitingPlugin"
+	reply = {"status": "ok", "requestId": start["requestId"], "result": p["result"]}
+	result = axc_eval.report_plugin(*plugin_args, reply)
+	assert result["matched"] and result["post"]["schemaVersion"] == 1
+	def reject(snapshot):
+		raise RuntimeError("report callback failure")
+	for call, params in [(axc_eval.report_condition, args), (axc_eval.report_plugin, plugin_args)]:
+		try:
+			call(*params, evidence_callback=reject)
+		except RuntimeError as error:
+			assert str(error) == "report callback failure"
+		else:
+			raise AssertionError("callback errors must propagate")
+	for call, params in [
+		(axc_eval.skip_condition, (*args[:2], "invalid")),
+		(axc_eval.report_condition, (*args[:2], {}, False)),
+	]:
+		try:
+			call(*params)
+		except ValueError:
+			pass
+		else:
+			raise AssertionError("invalid report inputs must fail")
+	print("Python binding: reports, recursive skips, plugin phases and callbacks passed")
+
 def main() -> None:
 	"""Run every binding check"""
 	check_simulation()
 	check_plugin()
 	check_string_contains_and_operators()
 	check_fields()
+	check_reports()
 
 
 if __name__ == "__main__":

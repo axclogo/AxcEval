@@ -14,6 +14,7 @@ const manifest = {
   repository: { url: "git+https://github.com/axclogo/AxcEval.git" },
   publishConfig: { access: "public", registry: "https://registry.npmjs.org" },
   files: [
+    "report.d.ts",
     "axc_eval_wasm_bg.wasm",
     "axc_eval_wasm.js",
     "axc_eval_wasm_bg.js",
